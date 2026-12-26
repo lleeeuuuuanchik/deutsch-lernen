@@ -5,16 +5,16 @@ onMounted(() => import('~/game/main.js').catch((e) => {
   const boot = document.querySelector('.boot')
   if (!boot) return
   boot.classList.add('off')
-  boot.querySelector('p')!.textContent = 'Не загрузилось. Проверь интернет.'
+  boot.querySelector('p')!.textContent = 'Не загрузилось. Обнови страницу.'
   boot.querySelector('button')!.onclick = () => location.reload()
 }))
 </script>
 
 <template>
   <div id="app" v-once class="wrap">
-    <!-- колода с логотипа: der синяя, die красная, das зелёная -->
+    <!-- буква с логотипа: der синяя, die красная точка, das зелёная -->
     <div class="boot" role="status">
-      <div class="bdeck" aria-hidden="true"><i /><i /><i>W</i></div>
+      <svg class="mark" viewBox="0 0 96 120" aria-hidden="true"><circle cx="18" cy="15" r="15"/><circle cx="78" cy="15" r="15"/><path d="M18 52v20a30 30 0 0 0 60 0V52"/></svg>
       <p>Загружаю слова</p>
       <button class="btn co">Обновить</button>
     </div>

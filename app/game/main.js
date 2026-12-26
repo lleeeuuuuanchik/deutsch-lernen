@@ -1,8 +1,10 @@
 import {SEED} from "./words.js";
+import {CATALOG} from "./catalog.js";
 import {parseWords,umlaut,SEPS} from "./import.js";
-import {speak,voice,canSay,hasClip,getVoice,dropVoice,onVoice,VOICE_MB} from "./voice.js";
-import {cloud,start,touch,login,logout} from "./cloud.js";
-const NOTES={};for(const s of SEED)for(const c of s.cards)if(c[3])NOTES[c[0]]=c[3];
+import {speak,voice,canSay,hasClip,getVoice,dropVoice,onVoice,VOICE_MB,clipUrl} from "./voice.js";
+import {cloud,start,touch,login,logout,changePass,api} from "./cloud.js";
+import {phone,startPhone,keep,install,remindAt,forget} from "./phone.js";
+const NOTES={};for(const s of [...SEED,...CATALOG])for(const c of s.cards)if(c[3])NOTES[c[0]]=c[3];
 // пояснение: своё у карточки или из words.js
 const raw=c=>c.n??NOTES[c.id]??"";
 const pluralOf=c=>raw(c).match(/^Plural: (die \S+)/m)?.[1]||"";
@@ -20,7 +22,9 @@ const save=()=>{DB.upd=Date.now();store();touch()};
 const seed=()=>{for(const s of SEED){let set=DB.sets.find(x=>x.id===s.id);
   if(!set&&!DB.seen["set:"+s.id]){set={id:s.id,title:s.title,cards:[],at:Date.now()};DB.sets.unshift(set)}
   DB.seen["set:"+s.id]=1;if(!set)continue;
-  for(const [id,t,d] of s.cards){if(DB.seen[id])continue;DB.seen[id]=1;if(!set.cards.some(c=>c.id===id))set.cards.push({id,t,d,lv:0,st:false})}}};
+  for(const [id,t,d] of s.cards){if(DB.seen[id])continue;DB.seen[id]=1;if(!set.cards.some(c=>c.id===id))set.cards.push({id,t,d,lv:0,st:false})}}
+ // готовые наборы пополняются, только если человек их взял
+ for(const p of CATALOG){const set=DB.sets.find(x=>x.id===p.id);if(set)for(const [id,t,d] of p.cards)if(!DB.seen[id]){DB.seen[id]=1;set.cards.push({id,t,d,lv:0,st:false})}}};
 seed();if(!DB.sets.length)DB.sets=[];
 
 const $=s=>document.querySelector(s), app=$("#app");
@@ -41,7 +45,7 @@ function toast(m){document.querySelectorAll(".toast").forEach(x=>x.remove());con
 const isRight=(given,ans)=>{const g=norm(given);if(!g)return false;const bare=x=>x.replace(/^(der|die|das|den|dem|ein|eine) /,"");
   return ans.split(/[,;/]/).map(norm).filter(Boolean).concat(norm(ans)).some(a=>a===g||bare(a)===bare(g))};
 
-const I={user:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg>',sun:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1"/></svg>',moon:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',imp:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></svg>',play:'<svg width="26" height="26" viewBox="1.2 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',back:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+const I={share:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 7.5 12 3.5l4 4M7 11H5v9h14v-9h-2"/></svg>',user:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg>',sun:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1"/></svg>',moon:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',imp:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></svg>',play:'<svg width="26" height="26" viewBox="1.2 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',back:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
 x:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
 ok:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
 say:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
@@ -66,7 +70,7 @@ plus:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="curren
 
 let V={v:"home"};
 function go(v,o={}){V={v,...o};render();window.scrollTo(0,0)}
-const top=(title,back="home")=>`<div class="sbar"><button class="ib" data-a="nav" data-to="${back}" aria-label="Назад">${I.back}</button><h2>${title}</h2>`;
+const top=(title,back="home")=>`<div class="sbar"><button class="ib" data-a="nav" data-to="${back}" aria-label="Назад">${I.back}</button>${title?`<h2>${title}</h2>`:""}`;
 
 // ===== Интервальные повторения: чем лучше помнишь слово, тем позже оно вернётся =====
 const GAP=[0,1,3,7,14,30,60];
@@ -285,9 +289,11 @@ addEventListener("resize",fit);document.fonts?.ready.then(fit);document.fonts?.a
 const TABS=[["home","Сегодня","learn"],["games","Игры","bolt"],["sets","Слова","cards"],["aw","Награды","star"]];
 const DARK=matchMedia("(prefers-color-scheme:dark)"),isDark=()=>DB.prefs.theme?DB.prefs.theme==="dark":DARK.matches;
 DARK.addEventListener("change",()=>{if(!DB.prefs.theme&&isTab(V.v))render()});
-const quickBtns=c=>`<button class="${c}${cloud.me?" in1":""}" data-a="acc" aria-label="${cloud.me?"Аккаунт":"Войти"}">${I.user}</button><button class="${c}" data-a="theme" data-v="${isDark()?"light":"dark"}" aria-label="${isDark()?"Светлая тема":"Тёмная тема"}">${isDark()?I.sun:I.moon}</button><button class="${c}" data-a="mute" aria-label="${DB.prefs.mute?"Включить звук":"Выключить звук"}" aria-pressed="${!DB.prefs.mute}">${DB.prefs.mute?I.mute:I.say}</button>`;
-const tabbar=()=>`<div class="nav"><a class="brand" href="/" data-a="tab" data-to="home" aria-label="Wortschatz, на главную"><img src="/logo.webp" alt="">Wortschatz</a><nav aria-label="Разделы">${TABS.map(([v,n,i])=>`<button data-a="tab" data-to="${v}" ${V.v===v||v==="sets"&&V.v==="set"?'aria-current="page"':""}>${v==="aw"?I.starO:I[i]}${n}</button>`).join("")}</nav><div class="foot">${quickBtns("ib")}<button class="ib" data-a="settings" aria-label="Настройки">${I.gear}</button></div></div>`;
-const isTab=v=>TABS.some(t=>t[0]===v);
+const quickBtns=c=>`<button class="${c}${cloud.me?" in1":""}" data-a="acc" aria-label="Профиль" ${V.v==="me"?'aria-current="page"':""}>${I.user}</button><button class="${c}" data-a="theme" data-v="${isDark()?"light":"dark"}" aria-label="${isDark()?"Светлая тема":"Тёмная тема"}">${isDark()?I.sun:I.moon}</button><button class="${c}" data-a="mute" aria-label="${DB.prefs.mute?"Включить звук":"Выключить звук"}" aria-pressed="${!DB.prefs.mute}">${DB.prefs.mute?I.mute:I.say}</button>`;
+// остаток имени после логотипа: Ü сама первая буква
+const WORD=`<svg viewBox="0 6 324 82" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"><path d="M0 80V54a13 14 0 0 1 26 0V80M26 54a13 14 0 0 1 26 0V80" transform="translate(6.5 0)"/><path d="M0 14V68a12 12 0 0 0 10 12" transform="translate(80.5 0)"/><path d="M36 60a18 20 0 1 1-36 0a18 20 0 1 1 36 0M36 41V80" transform="translate(111.5 0)"/><path d="M0 40V62a16 18 0 0 0 32 0V40" transform="translate(169.5 0)"/><path d="M8 20V65a14 15 0 0 0 14 15M-1 40H20" transform="translate(223.5 0)"/><path d="M0 42V80" transform="translate(266.5 0)"/><path d="M0 14V80M25 40L2 62M9 56L27 80" transform="translate(288.5 0)"/></g><circle cx="266.5" cy="20" r="8.5" fill="#e8637a"/></svg>`;
+const tabbar=()=>`<div class="nav"><a class="brand" href="/" data-a="tab" data-to="home" aria-label="Umlautik, на главную"><img src="/logo.webp" alt="">${WORD}</a><nav aria-label="Разделы">${TABS.map(([v,n,i])=>`<button data-a="tab" data-to="${v}" ${V.v===v||v==="sets"&&["set","cat","shared"].includes(V.v)?'aria-current="page"':""}>${v==="aw"?I.starO:I[i]}${n}</button>`).join("")}</nav><div class="foot">${quickBtns("ib")}</div></div>`;
+const isTab=v=>TABS.some(t=>t[0]===v),calm=()=>isTab(V.v)||["set","cat","shared","me"].includes(V.v);
 // страница «Слова»: наборы, а при поиске сами слова
 let setsBody=()=>"";
 const BOXES=["Новые","Пора","1 дн","3 дн","7 дн","14 дн","30 дн","60 дн"];
@@ -307,6 +313,7 @@ function home(){
   if(V.v==="sets"){const n=f=>all.filter(c=>f==="st"?c.st:f==="k"?c.lv===2:c.lv!==2).length;
    return bar("Слова",`<button class="btn ghost" data-a="import">${I.imp}Импорт</button><button class="btn co" data-a="new">${I.plus}Создать</button>`)+`<input class="inp srch" type="search" data-a-input="srch" value="${esc(V.qs2||"")}" placeholder="Найти по-немецки или по-русски" aria-label="Найти слово">
    <div class="pills"><button data-a="open" data-id="all">Все <b>${all.length}</b></button><button data-a="smart" data-f="l">Учу <b>${n("l")}</b></button><button data-a="smart" data-f="k">Выучено <b>${k}</b></button><button data-a="smart" data-f="st">Избранное <b>${n("st")}</b></button>${hard>=3?`<button data-a="open" data-id="hard">Трудные <b>${hard}</b></button>`:""}</div>
+   <div class="card cont catb"><div><b>Готовые наборы</b><small>${CATALOG.length} темы от A1 до B1, с примерами и озвучкой</small></div><button class="btn ghost" data-a="cat">Выбрать</button></div>
    <div id="terms">${setsBody()}</div>${tabbar()}`}
   // сколько есть и сколько нужно; у остальных наград промежуточного счёта нет
   const fl=Math.max(0,...Object.entries(DB.best).filter(x=>x[0].startsWith("flash:")).map(x=>x[1])),now={w:k,d:streak(),c:DB.st.combo,f:fl,x:DB.xp},of=a=>{const m=a[0].match(/^([wdcfx])l?(\d+)$/);return m?[Math.min(now[m[1]],+m[2]),+m[2]]:[0,1]};
@@ -325,7 +332,7 @@ function home(){
   <p class="small foot">Прогресс хранится в этом браузере. Перенести на другое устройство можно через копию в настройках.</p>${tabbar()}`}
   // сегодня
   const p=trainPlan(all),plan=[...p.d,...p.n],n=plan.length,st=streak(),td=today(),gl=goal(),log=DB.log||{},t=day(),mon=t-(new Date().getDay()+6)%7;
-  const top1=bar("Сегодня",quickBtns("ib")+`<button class="ib" data-a="settings" aria-label="Настройки">${I.gear}</button>`),bg=`<span class="bg" aria-hidden="true">ß</span><span class="bg" aria-hidden="true">ä</span>`;
+  const top1=bar("Сегодня",quickBtns("ib")+``),bg=`<span class="bg" aria-hidden="true">ß</span><span class="bg" aria-hidden="true">ä</span>`;
   if(!all.length)return top1+`<section class="today next hero">${bg}<div><p class="n">Слов пока нет</p><p>Создай набор или вставь список</p><button class="btn co big" data-a="import">Добавить слова</button></div></section>${tabbar()}`;
   const dp=dayPlan(),steps=stepsOf(dp),nxs=nextStep(),left=steps.filter(x=>!dp.done[x]).length,w=cardBy(dp.w),todo=[p.d.length&&`${p.d.length} повторить`,p.n.length&&`${p.n.length} ${p.n.length===1?"новое":"новых"}`].filter(Boolean).join(", ");
   const deck=[...new Set(["die","das","der"].map(a=>plan.find(c=>c.t.startsWith(a+" ")&&isNoun(c))).filter(Boolean).concat(plan.filter(c=>c.t.length<20)))].slice(0,3);
@@ -346,11 +353,11 @@ const termList=list=>{const q=norm(V.qs2||""),l=q?list.filter(x=>norm(x.t+" "+x.
 const pickList=()=>{const s=setOf(V.id),f=V.f||"all";return s.cards.filter(x=>f==="all"||(f==="st"?x.st:f==="k"?x.lv===2:x.lv!==2))};
 // ================= SET =================
 function setPage(){
-  const s=setOf(V.id);if(!s)return go("home"),"";
+  const s=setOf(V.id);
   const virt=!!VIRT[s.id],c=counts(s),f=V.f||"all";
   const list=s.cards.filter(x=>f==="all"||(f==="st"?x.st:f==="k"?x.lv===2:x.lv!==2));
   const m=(k,n,ic,sub)=>`<button class="mode" data-a="mode" data-m="${k}" data-id="${s.id}" ${s.cards.length?"":"disabled"} title="${sub}"><i>${I[ic]}</i>${n}</button>`;
-  return`${top("Слова","sets")}${virt?"":`<button class="ib" data-a="edit" data-id="${s.id}" aria-label="Редактировать набор">${I.edit}</button>`}</div>
+  return`${top("Слова","sets")}${virt?"":`<button class="ib" data-a="edit" data-id="${s.id}" aria-label="Редактировать набор">${I.edit}</button><button class="ib" data-a="share" aria-label="Поделиться набором">${I.share}</button>`}</div>
   <div class="shead sh2"><h1>${esc(s.title)}</h1><button class="btn go big" data-a="game" data-g="train" data-id="${s.id}" data-from="set" ${s.cards.length?"":"disabled"}>Тренировка</button>
    <div class="meta full"><span>${words(c.all)}</span><span><span class="dot k"></span>${c.k} выучено</span><span><span class="dot l"></span>${c.l} изучаю</span><span><span class="dot"></span>${c.n} не начато</span></div><div class="full">${bar3(s)}</div></div>
   <div class="modes">${m("cards","Карточки","cards","листай")}${m("learn","Заучивание","learn","до результата")}${m("test","Тест","test","проверь себя")}${m("write","Письмо","write","пиши ответ")}${gameBtns(s.cards,s.id,"set",1)}</div>
@@ -358,6 +365,22 @@ function setPage(){
   <div class="tabs">${[["all","Все"],["l","Ещё учу"],["k","Выучено"],["st","Избранное"]].map(([k,n])=>`<button data-a="filt" data-f="${k}" aria-pressed="${f===k}">${n}</button>`).join("")}</div>
   ${s.cards.length>25?`<input class="inp srch" id="srch" type="search" data-a-input="srch" value="${esc(V.qs2||"")}" placeholder="Найти слово" aria-label="Найти слово">`:""}
   <div id="terms">${termList(list)}</div>${tabbar()}`}
+
+// ================= ГОТОВЫЕ НАБОРЫ И ССЫЛКИ =================
+const LEVELS={A1:"самое нужное",A2:"уверенная основа",B1:"свободнее"};
+const mini=cs=>`<div class="terms peek">${cs.map(([t,d])=>`<div class="term"><b lang="de">${dw(t)}</b><span>${esc(d)}</span><div class="acts">${canSay(t)?`<button data-a="say" data-t="${esc(t)}" aria-label="Произнести">${I.say}</button>`:""}</div></div>`).join("")}</div>`;
+const has=id=>DB.sets.some(s=>s.id===id);
+function catView(){const p=V.pack&&CATALOG.find(x=>x.id===V.pack);
+  if(p)return`${top(p.level,"cat")}</div><div class="shead sh2"><h1>${esc(p.title)}</h1>${has(p.id)?`<button class="btn go big" data-a="open" data-id="${p.id}">Открыть набор</button>`:`<button class="btn go big" data-a="take" data-id="${p.id}">Добавить себе</button>`}<div class="meta full"><span>${words(p.cards.length)}</span></div></div>${mini(p.cards.map(c=>c.slice(1)))}${tabbar()}`;
+  const l=V.lvl||"A1";return`${top("Готовые наборы","sets")}</div><div class="setg lvl">${Object.keys(LEVELS).map(x=>`<button data-a="lvl" data-v="${x}" aria-pressed="${l===x}">${x}<small>${LEVELS[x]}</small></button>`).join("")}</div>
+   <div class="packs">${CATALOG.filter(x=>x.level===l).map(x=>`<div class="card pack"><button class="open" data-a="pack" data-id="${x.id}"><b>${esc(x.title)}</b><small lang="de">${x.cards.slice(0,3).map(c=>esc(c[1])).join(", ")}…</small></button>${has(x.id)?`<span class="chip">${I.ok}Есть</span>`:`<button class="btn co" data-a="take" data-id="${x.id}" aria-label="Добавить «${esc(x.title)}»">${I.plus}${x.cards.length}</button>`}</div>`).join("")}</div>${tabbar()}`}
+const take=id=>{const p=CATALOG.find(x=>x.id===id);if(!p||has(id))return;for(const c of p.cards)delete DB.seen[c[0]];DB.sets.unshift({id,title:p.title,cards:[],at:Date.now()});seed();save();keep(want()).catch(()=>{})};
+// чужой набор по ссылке
+function sharedView(){const p=V.p,id="sh-"+V.s;return`${top("Набор по ссылке","sets")}</div>${!p?`<div class="empty">${V.err||"Открываю набор…"}</div>`
+  :`<div class="shead sh2"><h1>${esc(p.title)}</h1>${has(id)?`<button class="btn go big" data-a="open" data-id="${id}">Открыть набор</button>`:`<button class="btn go big" data-a="takes">Добавить себе</button>`}<div class="meta full"><span>${words(p.cards.length)}</span></div></div>${mini(p.cards)}`}${tabbar()}`}
+function openShared(s){go("shared",{s});api("share/"+encodeURIComponent(s)).then(p=>{if(V.s===s)V.p=p},e=>{if(V.s===s)V.err=e.status===404?"Такой ссылки больше нет. Попроси прислать новую.":"Не получилось открыть. Проверь интернет и обнови страницу."}).then(()=>{if(V.v==="shared"&&V.s===s)render()})}
+const shareModal=()=>`<div class="ov" data-a="close"><div class="modal" role="dialog" aria-label="Поделиться"><h2>Ссылка на набор</h2><p class="muted">Любой, у кого она есть, увидит слова и добавит их себе. Твой прогресс не виден. Изменишь набор, нажми «Поделиться» ещё раз, и ссылка обновится.</p>
+ <input class="inp" readonly id="shl" value="${esc(V.link)}" aria-label="Ссылка"><button class="btn co big" data-a="shcopy">${navigator.share?"Отправить":"Скопировать"}</button><button class="btn ghost danger" data-a="shoff">Закрыть доступ</button><button class="btn ghost" data-a="closeb">Готово</button></div></div>`;
 
 // ================= FLASHCARDS =================
 function startCards(id,ids){const s=setOf(id);let pool=s.cards.filter(c=>!DB.prefs.starred||c.st);if(ids)pool=s.cards.filter(c=>ids.includes(c.id));if(!pool.length)pool=s.cards;if(!ids)pool=cap(id,pool,20);
@@ -514,34 +537,58 @@ function saveEdit(){const rows=V.rows.filter(r=>r.t.trim()&&r.d.trim()),nn=r=>{c
 const voiceBox=()=>`<div class="vbox" role="status">${voice.state==="on"?`<p class="muted">Скачан. Озвучивает любые новые слова.</p><button class="btn ghost" data-a="vdrop">Удалить голос</button>`
   :voice.state==="load"?`<p class="muted">${voice.pct<99?`Скачиваю голос: ${voice.pct}%`:"Готовлю голос…"}</p><div class="pbar"><i style="width:${voice.pct}%"></i></div>`
   :`<p class="muted">${voice.err?"Не получилось скачать. Проверь интернет и попробуй ещё раз.":`Слова сайта уже озвучены. Чтобы твои слова звучали так же хорошо, скачай голос: один раз, около ${VOICE_MB} МБ, лучше по Wi-Fi.`}</p><button class="btn ghost" data-a="vget">Скачать голос</button>`}</div>`;
+const phoneBox=()=>`<div class="rbox" role="status">${phone.app?"":`<h2>На телефон</h2><p class="muted">${phone.ask?"Сайт встанет иконкой на экран и будет открываться без интернета.":phone.ios?"В Safari нажми «Поделиться», потом «На экран Домой». Сайт встанет иконкой и будет открываться без интернета.":"Открой меню браузера и выбери «Установить» или «Добавить на главный экран»."}</p>${phone.ask?`<button class="btn ghost" data-a="inst">Установить</button>`:""}<hr>`}
+ <h2>Напоминания</h2>${phone.ios&&!phone.app?`<p class="muted">На iPhone они работают после добавления сайта на экран Домой.</p>`:!phone.push?`<p class="muted">Этот браузер не умеет присылать уведомления${import.meta.dev?", а при разработке они выключены":""}.</p>`
+ :!cloud.me?`<p class="muted">Напомню, когда пора повторить слова. Для этого нужно войти в аккаунт.</p><button class="btn ghost" data-a="acc">Войти</button>`
+ :`<p class="muted">Приходят раз в день и только если ты ещё не занимался.</p><label class="hr">Когда<select data-a-change="remind" ${phone.busy?"disabled":""}><option value="-1">Не напоминать</option>${[...Array(24).keys()].filter(h=>h>6).map(h=>`<option value="${h}" ${phone.hour===h?"selected":""}>${h}:00</option>`).join("")}</select></label>${phone.busy?`<p class="muted">Включаю…</p>`:phone.err?`<p class="accerr">${phone.err}</p>`:""}`}</div>`;
 const voiceOffer=cs=>voice.can&&voice.state!=="on"&&cs.some(c=>!hasClip(c.t))?`<div class="card voff" ${voice.known?"":"hidden"}><h2>Озвучка твоих слов</h2>${voiceBox()}</div>`:"";
 let wasLoad=false;
 onVoice(()=>{document.querySelectorAll(".voff").forEach(x=>{x.hidden=voice.state==="on"});document.querySelectorAll(".vbox").forEach(x=>{x.outerHTML=voiceBox()});if(voice.state==="on"&&wasLoad)toast("Голос готов");wasLoad=voice.state==="load"});
 // ================= АККАУНТ =================
 const accState=()=>`<p class="muted accs" role="status">${{sync:"Сохраняю…",ok:"Всё сохранено в аккаунте.",err:"Нет связи. Сохраню, как только появится интернет."}[cloud.state]||""}</p>`;
-const accModal=()=>`<div class="ov" data-a="close"><div class="modal" role="dialog" aria-label="Аккаунт">${cloud.me?`<h2>Аккаунт</h2><p class="accm">${esc(cloud.me.login)}</p>${accState()}<button class="btn ghost" data-a="logout">Выйти</button>`
- :`<h2>${V.reg?"Новый аккаунт":"Вход"}</h2><div class="setg two"><button data-a="accm" data-v="" aria-pressed="${!V.reg}">Войти</button><button data-a="accm" data-v="1" aria-pressed="${!!V.reg}">Создать</button></div>
-  <form data-a-submit="login" class="accf"><label>Логин<input class="inp" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="64" required value="${esc(V.mail||"")}"></label>
-  <label>Пароль<input class="inp" name="password" type="password" autocomplete="${V.reg?"new-password":"current-password"}" ${V.reg?'minlength="8"':""} required></label>${V.reg?`<p class="muted">Не меньше 8 символов. Запиши его: восстановить через сайт пока нельзя.</p>`:""}
-  <p class="accerr" role="alert"></p><button class="btn co big">${V.reg?"Создать аккаунт":"Войти"}</button></form><p class="muted">Слова и прогресс из этого браузера перейдут в аккаунт.</p>`}
- <button class="btn ghost" data-a="closeb">Закрыть</button></div></div>`;
-function settingsModal(){return`<div class="ov" data-a="close"><div class="modal" role="dialog" aria-label="Настройки"><h2>Тема</h2><div class="setg">${[["","Как в системе"],["light","Светлая"],["dark","Тёмная"]].map(([v,n])=>`<button data-a="theme" data-v="${v}" aria-pressed="${(DB.prefs.theme||"")===v}">${n}</button>`).join("")}</div><hr><h2>Цель на день</h2><div class="setg">${[100,200,400].map(x=>`<button data-a="goal" data-v="${x}" aria-pressed="${goal()===x}">${x}</button>`).join("")}</div><p class="muted">Столько очков в день хочешь набирать.</p>${voice.can?`<hr><h2>Голос для своих слов</h2>${voiceBox()}`:""}<hr><h2>Резервная копия</h2>
- <p class="muted">${cloud.me?"Наборы и прогресс сохраняются в аккаунте. Копия пригодится, если захочешь вернуться назад.":"Наборы и прогресс хранятся только в этом браузере. Скопируй копию, чтобы не потерять их или перенести на другое устройство."}</p>
- <textarea readonly id="bk">${esc(JSON.stringify(DB))}</textarea><button class="btn" data-a="copy">Скопировать копию</button>
- <hr><b>Восстановить из копии</b><textarea id="rs" placeholder="Вставь сюда скопированную копию"></textarea><button class="btn ghost" data-a="restore">Восстановить</button>
- <hr><button class="btn ghost danger" data-a="resetp">Сбросить прогресс, очки и награды</button><button class="btn co" data-a="closeb">Готово</button></div></div>`}
+// вход и регистрация: две страницы с одной формой
+function loginView(){const reg=V.v==="signup";
+  return`${top("")}</div><div class="auth"><svg class="mark" viewBox="0 0 96 120" aria-hidden="true"><circle cx="18" cy="15" r="15"/><circle cx="78" cy="15" r="15"/><path d="M18 52v20a30 30 0 0 0 60 0V52"/></svg><h1>${reg?"Новый аккаунт":"С возвращением"}</h1>
+  <p class="muted">${reg?"Слова и прогресс из этого браузера сразу перейдут в аккаунт и появятся на всех твоих устройствах.":"Войди, и твои слова и прогресс откроются здесь."}</p>
+  <form data-a-submit="login" class="accf"><label>Логин<input class="inp" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="64" required></label>
+  <label>Пароль<input class="inp" name="password" type="password" autocomplete="${reg?"new-password":"current-password"}" ${reg?'minlength="8"':""} required></label>${reg?`<p class="muted small">Не меньше 8 символов. Запиши его: восстановить через сайт пока нельзя.</p>`:""}
+  <p class="accerr" role="alert"></p><button class="btn co big">${reg?"Создать аккаунт":"Войти"}</button></form>
+  <p class="muted alt">${reg?"Уже есть аккаунт?":"Ещё нет аккаунта?"} <button data-a="authto" data-to="${reg?"login":"signup"}">${reg?"Войти":"Создать"}</button></p></div>`}
+// ================= ПРОФИЛЬ И НАСТРОЙКИ =================
+const sec=(h,x)=>`<section class="card psec"><h2>${h}</h2>${x}</section>`;
+// последние 8 недель по дням: чем больше ответов, тем ярче
+function heat(){const log=DB.log||{},t=day(),wd=(new Date().getDay()+6)%7,from=t-wd-49,n=x=>x>=60?4:x>=30?3:x>=10?2:x?1:0;let sum=0,days=0;
+  const cells=Array.from({length:50+wd},(_,i)=>{const d=from+i,x=log[d]||0;if(x){sum+=x;days++}return`<i class="h${n(x)}" title="${new Date(d*864e5).toLocaleDateString("ru",{day:"numeric",month:"long",timeZone:"UTC"})}: ${plural(x,"ответ","ответа","ответов")}"></i>`}).join("");
+  return`<div class="heat" role="img" aria-label="Занимался ${plural(days,"день","дня","дней")} за 8 недель">${cells}</div><p class="muted">${days?`За 8 недель: ${plural(days,"день","дня","дней")} занятий, ${plural(sum,"ответ","ответа","ответов")}`:"Здесь появятся дни, когда ты занимался"}</p>`}
+function meView(){const all=allCards(),k=all.filter(c=>c.lv===2).length,st=(n,t)=>`<div class="card mst"><b>${n}</b><span>${t}</span></div>`,me=cloud.me,
+  got=AW.filter(a=>DB.aw[a[0]]).sort((a,b)=>DB.aw[b[0]]-DB.aw[a[0]]),weak=DAILY.filter(g=>missed(g)>0&&GAMES[g].ok(all).length>=GAMES[g].min).sort((a,b)=>missed(b)-missed(a))[0];
+  return`${top("Профиль")}</div>
+  <div class="card mehead"><span class="ava" aria-hidden="true">${me?esc([...me.login][0].toUpperCase()):I.user}</span><div><h1>${me?esc(me.login):"Гость"}</h1>${me?accState():`<p class="muted">Слова хранятся только в этом браузере</p>`}</div>${me?"":`<div class="meb"><button class="btn co" data-a="authto" data-to="login">Войти</button><button class="btn ghost" data-a="authto" data-to="signup">Создать аккаунт</button></div>`}</div>
+  <div class="mstats">${st(k,"выучено")}${st(all.length,"всего слов")}${st(streak(),"дней подряд")}${st(DB.xp,`очков, уровень ${lvl()}`)}</div>
+  <div class="pgrid">${sec("Активность",heat())}
+  ${sec("Награды",got.length?`<div class="mya">${got.slice(0,4).map(a=>`<img src="/img/aw/${a[0]}.webp" alt="${esc(a[1])}" title="${esc(a[1])}" width="96" height="96">`).join("")}</div><button class="btn ghost" data-a="tab" data-to="aw">Все награды: ${got.length} из ${AW.length}</button>`:`<p class="muted">Пока пусто. Первую дают за первую тренировку.</p><button class="btn ghost" data-a="tab" data-to="aw">Посмотреть награды</button>`)}
+  ${weak?sec("Что подтянуть",`<p class="muted">Чаще всего ты ошибаешься в игре «${GAMES[weak].n}»: ${Math.round(missed(weak)*100)}% ответов мимо.</p><button class="btn ghost" data-a="game" data-g="${weak}" data-id="all" data-from="home">Потренировать</button>`):""}
+  ${sec("Цель на день",`<div class="setg">${[100,200,400].map(x=>`<button data-a="goal" data-v="${x}" aria-pressed="${goal()===x}">${x}</button>`).join("")}</div><p class="muted">Очков в день. Сегодня уже ${today()}.</p>`)}
+  ${sec("Тема",`<div class="setg">${[["","Как в системе"],["light","Светлая"],["dark","Тёмная"]].map(([v,n])=>`<button data-a="theme" data-v="${v}" aria-pressed="${(DB.prefs.theme||"")===v}">${n}</button>`).join("")}</div>`)}
+  <section class="card psec">${phoneBox()}</section>
+  ${voice.can?sec("Голос для своих слов",voiceBox()):""}
+  ${me?sec("Пароль",`<form class="accf" data-a-submit="pass"><input type="hidden" autocomplete="username" value="${esc(me.login)}"><label>Нынешний пароль<input class="inp" type="password" name="old" autocomplete="current-password" required></label><label>Новый пароль<input class="inp" type="password" name="fresh" minlength="8" autocomplete="new-password" required></label><p class="accerr" role="alert"></p><button class="btn ghost">Сменить пароль</button></form>`):""}
+  ${sec("Резервная копия",`<p class="muted">${me?"Слова и прогресс и так сохраняются в аккаунте. Копия пригодится, если захочешь вернуться назад.":"Сохрани копию, чтобы не потерять слова, или войди в аккаунт."}</p><button class="btn ghost" data-a="copy">Скопировать копию</button>
+   <details><summary>Восстановить из копии</summary><textarea id="rs" aria-label="Копия" placeholder="Вставь сюда скопированную копию"></textarea><button class="btn ghost" data-a="restore">Восстановить</button></details>`)}</div>
+  <div class="mout">${me?`<button class="btn ghost" data-a="logout">Выйти из аккаунта</button>`:""}<button class="btn ghost danger" data-a="resetp">Сбросить прогресс, очки и награды</button></div>${tabbar()}`}
 
 // ================= АДРЕСА =================
 // у каждого экрана свой адрес; эти же пути перечислены в nuxt.config.ts, чтобы хостинг отдавал их как страницы
-const PATHS={home:"/",games:"/games",sets:"/words",aw:"/awards",set:"/set",edit:"/edit",import:"/import",run:"/play",flash:"/play",cards:"/cards",learn:"/learn",test:"/test",match:"/match",write:"/write"};
+const PATHS={home:"/",games:"/games",sets:"/words",aw:"/awards",set:"/set",edit:"/edit",import:"/import",run:"/play",flash:"/play",cards:"/cards",learn:"/learn",test:"/test",match:"/match",write:"/write",cat:"/catalog",shared:"/shared",login:"/login",signup:"/signup",me:"/profile"};
 const here=()=>(location.pathname.replace(/(index\.html)?\/*$/,"")||"/")+location.search;
-const urlOf=()=>{const q=new URLSearchParams();if(V.id)q.set("set",V.id);if(V.v==="set"&&V.f&&V.f!=="all")q.set("show",V.f);
+const urlOf=()=>{const q=new URLSearchParams();if(V.id)q.set("set",V.id);if(V.v==="cat"&&V.pack)q.set("pack",V.pack);if(V.v==="shared")q.set("s",V.s);if(V.v==="set"&&V.f&&V.f!=="all")q.set("show",V.f);
   if(V.v==="run"||V.v==="flash"){q.set("game",V.v==="flash"?"flash":V.kind);q.set("from",V.from)}return PATHS[V.v]+(q.size?"?"+q:"")};
 let shown="",at="";
-function syncUrl(){const u=urlOf();document.title=({games:"Игры",sets:"Слова",aw:"Награды",import:"Импорт",edit:"Редактор"}[V.v]||V.id&&setOf(V.id)?.title||"Немецкие слова")+" — Wortschatz";
+function syncUrl(){const u=urlOf();document.title=({games:"Игры",sets:"Слова",aw:"Награды",import:"Импорт",edit:"Редактор",cat:"Готовые наборы",shared:"Набор по ссылке",login:"Вход",signup:"Регистрация",me:"Профиль"}[V.v]||V.id&&setOf(V.id)?.title||"Немецкие слова")+" — Umlautik";
   // из игры или упражнения «Назад» ведёт к разделу, а не в уже закрытый раунд
-  if(u!==here())history[isTab(shown)||shown==="set"&&V.v!=="set"?"pushState":"replaceState"](null,"",u);shown=V.v;at=u}
+  if(u!==here())history[isTab(shown)||["cat","shared","me"].includes(shown)||shown==="set"&&V.v!=="set"?"pushState":"replaceState"](null,"",u);shown=V.v;at=u}
 function openUrl(){clearInterval(timer);NEWS=[];const q=new URLSearchParams(location.search),id=q.get("set"),v=Object.keys(PATHS).find(k=>PATHS[k]===here().split("?")[0])||"home",g=q.get("game");V={v:"home"};
+  if(["login","signup","me"].includes(v))return go(v);if(v==="cat"){const p=CATALOG.find(x=>x.id===q.get("pack"));return go("cat",{pack:p?.id,lvl:p?.level})}if(v==="shared")return q.get("s")?openShared(q.get("s")):go("home");
   if(v==="import")return openImport();if(v==="edit"&&!id)return openEditor(null);
   if(isTab(v)||!id||!setOf(id))return go(isTab(v)?v:"home");
   if(v==="set")return go("set",{id,f:q.get("show")||undefined});if(v==="edit")return VIRT[id]?go("set",{id}):openEditor(id);
@@ -560,14 +607,17 @@ addEventListener("pagehide",snap);document.addEventListener("visibilitychange",(
 addEventListener("popstate",()=>{if(here()===at)return history.back();shown=Object.keys(PATHS).find(k=>PATHS[k]===here().split("?")[0])||"home";openUrl()});
 
 // ================= RENDER & EVENTS =================
-function render(){const v=V.v;syncUrl();document.documentElement.dataset.theme=DB.prefs.theme||"";
-  app.innerHTML=isTab(v)?home():v==="set"?setPage():v==="cards"?cardsView():v==="learn"?learnView():v==="test"?testView():v==="match"?matchView():v==="write"?writeView():v==="edit"?editView():v==="import"?importView():v==="run"?runView():v==="flash"?flashView():home();
-  document.body.classList.toggle("play",v==="run"&&!!V.q.length||v==="flash"&&!V.end||["cards","learn","write"].includes(v)||v==="match"&&!!V.tiles&&!V.end);document.body.classList.toggle("wide",v==="import");document.body.classList.toggle("hasbar",isTab(v)||v==="set");fit();pop();
-  if(V.modal)app.insertAdjacentHTML("beforeend",V.modal==="acc"?accModal():settingsModal());
+function render(){
+  // экран, который сейчас показать нельзя, заменяем до отрисовки
+  if((V.v==="login"||V.v==="signup")&&cloud.me)V={v:"me"};else if(V.v==="set"&&!setOf(V.id))V={v:"home"};
+  const v=V.v;syncUrl();document.documentElement.dataset.theme=DB.prefs.theme||"";
+  app.innerHTML=isTab(v)?home():v==="set"?setPage():v==="cards"?cardsView():v==="learn"?learnView():v==="test"?testView():v==="match"?matchView():v==="write"?writeView():v==="edit"?editView():v==="import"?importView():v==="run"?runView():v==="flash"?flashView():v==="cat"?catView():v==="shared"?sharedView():v==="login"||v==="signup"?loginView():v==="me"?meView():home();
+  document.body.classList.toggle("play",v==="run"&&!!V.q.length||v==="flash"&&!V.end||["cards","learn","write"].includes(v)||v==="match"&&!!V.tiles&&!V.end);document.body.classList.toggle("wide",v==="import");document.body.classList.toggle("hasbar",calm());fit();pop();
+  if(V.modal)app.insertAdjacentHTML("beforeend",shareModal());
   if(v==="cards")bindSwipe();
   const f=app.querySelector("#lin,#win,#rin");if(f)setTimeout(()=>f.focus(),30)}
 const H={...RH,
- mute:()=>{DB.prefs.mute=!DB.prefs.mute;save();render();sfx("ok")},theme:e=>{DB.prefs.theme=e.dataset.v;save();const y=scrollY;render();scrollTo(0,y)},goal:e=>{DB.prefs.goal=+e.dataset.v;save();render()},
+ mute:()=>{DB.prefs.mute=!DB.prefs.mute;save();render();sfx("ok")},theme:e=>{DB.prefs.theme=e.dataset.v;save();const y=scrollY;render();scrollTo(0,y)},goal:e=>{DB.prefs.goal=+e.dataset.v;save();const y=scrollY;render();scrollTo(0,y)},
  nav:e=>{clearInterval(timer);NEWS=[];const id=V.id;e.dataset.to==="set"&&id?go("set",{id}):go(isTab(e.dataset.to)?e.dataset.to:"home")},tab:(e,ev)=>{if(ev.metaKey||ev.ctrlKey)return;ev.preventDefault();NEWS=[];sfx("tap");go(e.dataset.to)},
  wd:()=>{V.wd=1;const y=scrollY;render();scrollTo(0,y);speak(cardBy(DB.plan.w).t)},
  smart:e=>go("set",{id:"all",f:e.dataset.f}),
@@ -606,16 +656,26 @@ const H={...RH,
  esave:()=>saveEdit(),
  edelset:e=>{if(e.dataset.sure!=="1"){e.dataset.sure="1";e.textContent="Нажми ещё раз, чтобы удалить";return}
    DB.sets=DB.sets.filter(s=>s.id!==V.id);save();go("sets")},
- acc:()=>{V.modal="acc";V.reg=0;render()},accm:e=>{V.mail=$(".accf [name=login]").value;V.reg=+e.dataset.v;render()},
- logout:async e=>{const sure=e.dataset.sure==="1";e.disabled=true;if(!await logout(sure)){e.disabled=false;e.dataset.sure="1";e.textContent="Не сохранено. Всё равно выйти?"}},
- vget:()=>getVoice(),vdrop:()=>dropVoice(),settings:()=>{V.modal=1;render()},closeb:()=>{V.modal=0;render()},close:(e,ev)=>{if(ev.target===e){V.modal=0;render()}},
- copy:()=>{navigator.clipboard?.writeText($("#bk").value).then(()=>toast("Скопировано"),()=>{$("#bk").select();toast("Выдели и скопируй вручную")})},
+ cat:()=>go("cat"),lvl:e=>{V.lvl=e.dataset.v;render()},pack:e=>go("cat",{pack:e.dataset.id,lvl:V.lvl}),
+ take:e=>{const y=scrollY;take(e.dataset.id);sfx("ok");toast("Набор добавлен");render();scrollTo(0,y)},
+ takes:()=>{const p=V.p,id="sh-"+V.s;if(!p||has(id))return;DB.sets.unshift({id,title:p.title,at:Date.now(),cards:p.cards.map(([t,d,n])=>({id:uid(),t,d,lv:0,st:false,...n?{n}:{}}))});save();sfx("ok");toast("Набор добавлен");go("set",{id})},
+ share:async e=>{if(!cloud.me){go("login",{next:V.id});return toast("Войди, чтобы делиться наборами")}const s=setOf(V.id);if(!s.cards.length)return toast("В наборе пока нет слов");e.disabled=true;
+  try{const {id}=await api("share",{method:"POST",body:{set:s.id,title:s.title,cards:s.cards.map(c=>[c.t,c.d,raw(c)])}});if(V.id!==s.id)return;V.link=location.origin+"/shared?s="+id;V.modal="share";render()}catch(x){e.disabled=false;toast(x.status===401?"Войди в аккаунт ещё раз":"Не получилось. Проверь интернет")}},
+ shcopy:()=>{if(navigator.share)return void navigator.share({title:setOf(V.id).title,url:V.link}).catch(()=>{});(navigator.clipboard?.writeText(V.link)??Promise.reject()).then(()=>toast("Ссылка скопирована"),()=>{$("#shl").select();toast("Выдели и скопируй вручную")})},
+ shoff:()=>api("share?set="+encodeURIComponent(V.id),{method:"DELETE"}).then(()=>{V.modal=0;render();toast("Ссылка больше не работает")},()=>toast("Не получилось. Проверь интернет")),
+ inst:()=>install(),
+ acc:()=>go("me"),authto:e=>go(e.dataset.to,{next:V.next}),
+ logout:async e=>{const sure=e.dataset.sure==="1";e.disabled=true;if(!await logout(sure,forget)){e.disabled=false;e.dataset.sure="1";e.textContent="Не сохранено. Всё равно выйти?"}},
+ vget:()=>getVoice(),vdrop:()=>dropVoice(),closeb:()=>{V.modal=0;render()},close:(e,ev)=>{if(ev.target===e){V.modal=0;render()}},
+ copy:()=>{const x=JSON.stringify(DB);(navigator.clipboard?.writeText(x)??Promise.reject()).then(()=>toast("Скопировано"),()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([x],{type:"application/json"}));a.download="kopiya-slov.json";a.click();toast("Копия сохранена файлом")})},
  restore:()=>{try{const s=JSON.parse($("#rs").value);if(!Array.isArray(s.sets))throw 0;DB={...DB,xp:null,aw:null,...s};seed();setup();save();V={v:"home"};toast("Восстановлено");render()}catch(e){toast("Это не похоже на копию")}},
  resetp:e=>{if(e.dataset.sure!=="1"){e.dataset.sure="1";e.textContent="Нажми ещё раз для сброса";return}DB.sets.forEach(s=>s.cards.forEach(c=>{c.lv=0;delete c.bx;delete c.due;delete c.er}));DB.best={};DB.log={};DB.xp=0;DB.xpd={};DB.aw={};DB.st=null;DB.plan=null;DB.gs={};setup();save();V.modal=0;toast("Прогресс сброшен");render()}};
 document.addEventListener("click",ev=>{const e=ev.target.closest("[data-a]");if(!e||!app.contains(e))return;const f=H[e.dataset.a];if(f){if(e.dataset.a!=="close")ev.stopPropagation();f(e,ev)}});
 document.addEventListener("submit",ev=>{const f=ev.target.closest("[data-a-submit]");if(!f)return;ev.preventDefault();const k=f.dataset.aSubmit;
+  if(k==="pass"){const b=f.querySelector(".btn"),say=f.querySelector(".accerr");if(b.disabled)return;b.disabled=true;say.textContent="";
+    changePass(f.elements.old.value,f.elements.fresh.value).then(m=>{b.disabled=false;say.textContent=m;if(!m){f.reset();toast("Пароль изменён")}});return}
   if(k==="login"){const b=f.querySelector(".btn"),say=f.querySelector(".accerr"),mail=f.elements.login.value.trim();if(b.disabled)return;b.disabled=true;say.textContent="";
-    login(mail,f.elements.password.value,!!V.reg).then(m=>{b.disabled=false;say.textContent=m});return}
+    const next=V.next;login(mail,f.elements.password.value,V.v==="signup").then(m=>{b.disabled=false;say.textContent=m;if(!m)next&&setOf(next)?go("set",{id:next}):go("me")});return}
   if(k==="lwr"){const v=$("#lin").value;if(!v.trim())return;const c=setOf(V.id).cards.find(x=>x.id===V.q.id);learnAnswer(isRight(v,A(c)),{given:v})}
   if(k==="rtype"){const v=$("#rin").value;if(!v.trim())return;const x=checkType(v,cardBy(V.q[0].id));if(x.alt)return toast("Тоже подходит, но загадано другое слово");answerRun(x.ok,{given:v,msg:x.msg})}
   if(k==="wgo"){const v=$("#win").value;if(!v.trim())return;const c=setOf(V.id).cards.find(x=>x.id===V.order[V.i]);const ok=isRight(v,A(c));V.ans={ok,given:v};if(ok){V.ok++;gain(isDue(c)?15:8)}sfx(ok?"ok":"no");rep(c,ok);
@@ -624,7 +684,7 @@ document.addEventListener("input",ev=>{const e=ev.target,k=e.dataset.aInput;if(!
   if(k==="er")V.rows[+e.dataset.i][e.dataset.k]=e.value;if(k==="etitle")V.title=e.value;if(k==="srch"){V.qs2=e.value;V.n=30;$("#terms").innerHTML=V.v==="sets"?setsBody():termList(pickList())}if(k==="twr")V.ans[+e.dataset.i]=e.value;
   if(k==="etxt"){V.txt=e.value;impParse();impFresh()}if(k==="ir"){V.rows[+e.dataset.i][e.dataset.k]=e.value;impFoot()}});
 document.addEventListener("change",ev=>{const e=ev.target,k=e.dataset.aChange;if(!k)return;
-  if(k==="tn")V.o.n=+e.value;if(k==="tt")V.o[e.dataset.k]=e.checked;if(k==="ifile")readFile(e.files[0]);if(k==="isep"){V.sep=e.value;impParse();impFresh()}if(k==="iskip"){V.skip=e.checked;impFresh()}if(k==="ito"){V.to=e.value;render()}});
+  if(k==="tn")V.o.n=+e.value;if(k==="tt")V.o[e.dataset.k]=e.checked;if(k==="ifile")readFile(e.files[0]);if(k==="isep"){V.sep=e.value;impParse();impFresh()}if(k==="iskip"){V.skip=e.checked;impFresh()}if(k==="ito"){V.to=e.value;render()}if(k==="remind")remindAt(+e.value)});
 for(const n of ["dragover","drop"])document.addEventListener(n,ev=>{if(V.v!=="import"||!ev.dataTransfer?.types.includes("Files"))return;ev.preventDefault();if(n==="drop")readFile(ev.dataTransfer.files[0])});
 document.addEventListener("keydown",ev=>{
   if(ev.key==="Escape"&&V.modal){V.modal=0;return render()}
@@ -638,15 +698,16 @@ document.addEventListener("keydown",ev=>{
   if(V.v==="cards"&&V.i<V.order.length){if(ev.key===" "){ev.preventDefault();V.flip=!V.flip;$("#fc")?.classList.toggle("flip",V.flip)}if(ev.key==="ArrowRight")fcAnswer(true);if(ev.key==="ArrowLeft")fcAnswer(false)}
   if(V.v==="run"&&V.q[0]&&!V.ans&&/^(mc|hear|cloze|plural)$/.test(V.q[0].t)&&/^[1-4]$/.test(ev.key))app.querySelectorAll(".opts .opt")[+ev.key-1]?.click();
   if(V.v==="learn"&&V.q&&!V.ans&&V.q.type==="mc"&&/^[1-4]$/.test(ev.key)){const o=V.q.opts[+ev.key-1];if(o)learnAnswer(o===V.q.id,{pick:o})}});
-setup();store();boot();
+// что скачать заранее, чтобы сайт открывался без интернета: картинки и звук слов, которые есть у человека
+const want=()=>({app:["/logo.webp","/favicon.png","/icon-192.png","/manifest.webmanifest",...[...Object.keys(GAMES),"match"].map(k=>`/img/games/${k}.webp`),...AW.map(a=>`/img/aw/${a[0]}.webp`)],voice:allCards().filter(c=>hasClip(c.t)).map(c=>clipUrl(c.t))});
+setup();store();boot();startPhone(()=>document.querySelectorAll(".rbox").forEach(x=>{x.outerHTML=phoneBox()}),want);
 // облако: что отдать, куда положить и когда можно перерисовать экран
-const calm=()=>isTab(V.v)||V.v==="set";
 start({get:()=>DB,idle:calm,
-  set:d=>{DB=d||fresh();seed();setup();store();if(calm()){const y=scrollY,m=V.modal;if(V.id&&!setOf(V.id))V={v:"sets",modal:m};if(m!==1)render();scrollTo(0,y)}},
-  changed:full=>{if(full&&(calm()||V.modal==="acc")){const y=scrollY;render();scrollTo(0,y)}else document.querySelectorAll(".accs").forEach(x=>{x.outerHTML=accState()})}});
+  set:d=>{DB=d||fresh();seed();setup();store();if(calm()){const y=scrollY,m=V.modal;if(V.id&&!setOf(V.id))V={v:"sets",modal:m};render();scrollTo(0,y)}},
+  changed:full=>{if(full&&calm()){const y=scrollY;render();scrollTo(0,y)}else document.querySelectorAll(".accs").forEach(x=>{x.outerHTML=accState()})}});
 
 // другая вкладка сохранила прогресс: берём его, чтобы не затереть старым
-addEventListener("storage",e=>{if(e.key!==KEY||!e.newValue)return;DB=JSON.parse(e.newValue);if((isTab(V.v)||V.v==="set")&&!V.modal)render();else if(V.id&&!setOf(V.id))go("home")});
+addEventListener("storage",e=>{if(e.key!==KEY||!e.newValue)return;DB=JSON.parse(e.newValue);if(calm()&&!V.modal)render();else if(V.id&&!setOf(V.id))go("home")});
 // просим браузер не чистить прогресс при нехватке места
 navigator.storage?.persist?.().catch(()=>{});
 // слушатели висят на document, поэтому при правке кода перезагружаем страницу целиком

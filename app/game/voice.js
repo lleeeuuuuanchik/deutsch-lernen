@@ -5,6 +5,7 @@ const sys="speechSynthesis" in globalThis;
 // state: "" не скачан, "load" качается, "on" готов; known: хранилище уже проверено
 export const voice={state:"",pct:0,known:false,can:"caches" in globalThis&&"Worker" in globalThis&&"WebAssembly" in globalThis,err:false};
 export const hasClip=t=>CLIPS.has(t.trim());
+export const clipUrl=t=>`/voice/${CLIPS.get(t.trim())}.mp3`;
 export const canSay=t=>hasClip(t)||voice.state==="on"||sys;
 
 let worker,n=0,onChange=()=>{};const wait=new Map(),made=new Map();
