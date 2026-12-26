@@ -24,9 +24,10 @@ export function needUser(e) {
 
 // защита от подбора пароля. ponytail: счётчики в памяти одного процесса, при нескольких процессах перенести в базу
 const hits = new Map()
+// в политике конфиденциальности обещано не хранить IP дольше: устаревшее убираем по часам
+setInterval(() => { const now = Date.now(); for (const [k, h] of hits) if (h.end < now) hits.delete(k) }, 5 * 60e3).unref()
 export function limit(key, max, ms = 10 * 60e3) {
   const now = Date.now()
-  if (hits.size > 5000) for (const [k, h] of hits) if (h.end < now) hits.delete(k)
   let h = hits.get(key)
   if (!h || h.end < now) hits.set(key, h = { n: 0, end: now + ms })
   if (++h.n > max) throw createError({ statusCode: 429, message: 'too many' })

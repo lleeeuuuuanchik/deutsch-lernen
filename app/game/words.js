@@ -1,6 +1,6 @@
 // Слова сайта: [id, немецкий, русский, пояснение (видно вместе с ответом)].
-// id не менять: к нему привязан прогресс. Новые карточки сами появятся у тех, кто уже занимался.
-export const SEED=[{id:"seed-start",title:"Немецкий: стартовый набор",cards:[
+// id не менять: к нему привязан прогресс. Наборы лежат в «Готовых» (main.js), новые карточки сами появятся у тех, кто набор взял.
+export const SEED=[{id:"seed-start",level:"A1",title:"Немецкий: стартовый набор",cards:[
 ["s1","der Hund","собака","Plural: die Hunde\nDer Hund schläft."],["s2","die Katze","кошка","Plural: die Katzen\nDie Katze trinkt Wasser."],["s3","das Haus","дом","Plural: die Häuser\nDas Haus ist groß."],["s4","die Wohnung","квартира","Plural: die Wohnungen\nDie Wohnung hat drei Zimmer."],["s5","der Tisch","стол","Plural: die Tische\nDas Buch liegt auf dem Tisch."],
 ["s6","der Stuhl","стул","Plural: die Stühle\nDer Stuhl ist frei."],["s7","das Fenster","окно","Plural: die Fenster\nDas Fenster ist offen."],["s8","die Tür","дверь","Plural: die Türen\nMach bitte die Tür zu."],["s9","das Buch","книга","Plural: die Bücher\nIch lese ein Buch."],["s10","die Zeit","время","Plural: die Zeiten\nIch habe heute keine Zeit."],
 ["s11","der Tag","день","Plural: die Tage\nIch wünsche dir einen schönen Tag."],["s12","die Nacht","ночь","Plural: die Nächte\nIn der Nacht ist es dunkel."],["s13","das Jahr","год","Plural: die Jahre\nEin Jahr hat zwölf Monate."],["s14","die Woche","неделя","Plural: die Wochen\nEine Woche hat sieben Tage."],["s15","das Wasser","вода","Множественное число обычно не используется\nIch trinke gern Wasser."],
@@ -10,7 +10,7 @@ export const SEED=[{id:"seed-start",title:"Немецкий: стартовый 
 ["s31","lernen","учить, учиться","lernte – hat gelernt\nWir lernen jeden Tag Deutsch."],["s32","kaufen","покупать","kaufte – hat gekauft\nIch möchte Brot kaufen."],["s33","schlafen","спать","er schläft, schlief – hat geschlafen\nDie Kinder schlafen schon."],["s34","arbeiten","работать","arbeitete – hat gearbeitet\nWir arbeiten bis fünf Uhr."],["s35","schön","красивый","schöner, am schönsten\nDas Wetter ist heute schön."],
 ["s36","schnell","быстрый, быстро","schneller, am schnellsten\nDer Zug fährt sehr schnell."],["s37","langsam","медленный, медленно","langsamer, am langsamsten\nBitte sprechen Sie langsam."],["s38","teuer","дорогой","teurer, am teuersten\nDas Hotel ist zu teuer."],["s39","billig","дешёвый","billiger, am billigsten\nDie Äpfel sind heute billig."],["s40","die Sehenswürdigkeit","достопримечательность","Plural: die Sehenswürdigkeiten\nDer Dom ist eine Sehenswürdigkeit."]]},
 // четвёртое поле карточки: пояснение, видно только вместе с ответом
-{id:"seed-dativ-ex",title:"Предлоги с Dativ: примеры",cards:[
+{id:"seed-dativ-ex",level:"A1",title:"Предлоги с Dativ: примеры",cards:[
 ["dx1","Ich komme aus Deutschland.","Я из Германии.","aus: происхождение, откуда ты родом"],
 ["dx2","Der Tisch ist aus Holz.","Стол из дерева.","aus: материал, артикль не нужен"],
 ["dx3","Ich bin heute bei meiner Freundin.","Я сегодня у подруги.","bei: у человека. die Freundin → bei meiner Freundin"],
@@ -25,7 +25,7 @@ export const SEED=[{id:"seed-start",title:"Немецкий: стартовый 
 ["dx12","Das ist ein Geschenk von meiner Mutter.","Это подарок от моей мамы.","von: от кого. die Mutter → von meiner Mutter"],
 ["dx13","Ich gehe heute zur Arbeit.","Я сегодня иду на работу.","zur = zu der. die Arbeit → zur Arbeit"],
 ["dx14","Wir fahren am Wochenende zu unseren Freunden.","На выходных мы едем к нашим друзьям.","zu: к людям. Множественное число в Dativ получает -n: die Freunde → zu unseren Freunden"]]},
-{id:"seed-dativ",title:"Предлоги с Dativ",cards:[
+{id:"seed-dativ",level:"A1",title:"Предлоги с Dativ",cards:[
 ["dp1","aus","из, изнутри, из материала","Вопрос: woher?\nIch komme aus Deutschland.\nDer Tisch ist aus Holz."],
 ["dp2","bei","у, при, рядом","У людей или в фирме. Вопрос: wo? bei wem?\nbei + dem = beim\nIch bin heute bei meiner Freundin.\nEr arbeitet bei Siemens."],
 ["dp3","mit","с, при помощи, на транспорте","Вопрос: mit wem? womit?\nIch fahre mit dem Bus.\nIch schreibe mit dem Bleistift."],
@@ -33,7 +33,7 @@ export const SEED=[{id:"seed-start",title:"Немецкий: стартовый 
 ["dp5","seit","с, с какого-то момента","Началось раньше и ещё длится. Вопрос: seit wann?\nIch wohne seit einem Jahr in München.\nSie lernt seit Montag Deutsch."],
 ["dp6","von","от, из, от кого-то","Вопрос: von wem? woher?\nvon + dem = vom\nIch komme gerade vom Arzt.\nDas ist ein Geschenk von meiner Mutter."],
 ["dp7","zu","к, на","К людям и местам. Вопрос: zu wem? wohin?\nzu + dem = zum, zu + der = zur\nIch gehe heute zur Arbeit.\nWir fahren am Wochenende zu unseren Freunden."]]},
-{id:"seed-leute",title:"Люди, город, увлечения",cards:[
+{id:"seed-leute",level:"A1",title:"Люди, город, увлечения",cards:[
 ["lt1","der Nachname","фамилия","Genitiv: des Nachnamens\nPlural: die Nachnamen"],
 ["lt2","die Frau","госпожа, женщина","Genitiv: der Frau\nPlural: die Frauen"],
 ["lt3","die Frage","вопрос","Genitiv: der Frage\nPlural: die Fragen\nHast du noch eine Frage?"],
@@ -61,7 +61,7 @@ export const SEED=[{id:"seed-start",title:"Немецкий: стартовый 
 ["lt25","die Muttersprache","родной язык","Genitiv: der Muttersprache\nPlural: die Muttersprachen\nRussisch ist meine Muttersprache."],
 ["lt26","verstehen","понимать","verstand – hat verstanden"],
 ["lt27","lieben","любить"]]},
-{id:"seed-irma",title:"Irma: поездка за город",cards:[
+{id:"seed-irma",level:"A2",title:"Irma: поездка за город",cards:[
 ["ir1","aufs Land","за город","aufs = auf das. Вопрос: wohin?\nIrma fährt aufs Land."],
 ["ir2","bald","скоро","Bald kommt der Bus."],
 ["ir3","nur","только","Der Bus hält nur zwei Minuten."],
@@ -73,7 +73,7 @@ export const SEED=[{id:"seed-start",title:"Немецкий: стартовый 
 ["ir9","danach","после этого, потом","Глагол на втором месте: Danach läuft sie zur Bushaltestelle."],
 ["ir10","weh","больно","weh tun: болеть\nMein Kopf tut weh."],
 ["ir11","das Bein","нога","Genitiv: des Beines\nPlural: die Beine\nMeine Beine tun weh."]]},
-{id:"seed-familie",title:"Семья и глаголы",cards:[
+{id:"seed-familie",level:"A1",title:"Семья и глаголы",cards:[
 ["fm1","die Eltern","родители","Только множественное число"],
 ["fm2","die Familie","семья","Genitiv: der Familie\nPlural: die Familien\nMeine Familie ist groß."],
 ["fm3","die Mama","мама","Genitiv: der Mama\nPlural: die Mamas"],
@@ -95,7 +95,7 @@ export const SEED=[{id:"seed-start",title:"Немецкий: стартовый 
 ["fm19","wissen","знать","wusste – hat gewusst"],
 ["fm20","möchten","хотеть, желать","Вежливая форма"],
 ["fm21","schmecken","быть на вкус, нравиться на вкус"]]},
-{id:"seed-beruf",title:"Профессия, питомцы, внешность",cards:[
+{id:"seed-beruf",level:"A1",title:"Профессия, питомцы, внешность",cards:[
 ["br1","viel zu tun haben","иметь много дел","Ich habe heute viel zu tun."],
 ["br2","von Beruf","по профессии","Er ist Schauspieler von Beruf."],
 ["br3","dauern","длиться"],
@@ -115,7 +115,7 @@ export const SEED=[{id:"seed-start",title:"Немецкий: стартовый 
 ["br17","braun","коричневый"],
 ["br18","fallen","падать","fiel – ist gefallen"],
 ["br19","nochmal","ещё раз"]]},
-{id:"seed-aufgaben",title:"Слова из заданий",cards:[
+{id:"seed-aufgaben",level:"A2",title:"Слова из заданий",cards:[
 ["au1","grauenhaft","ужасный, ужасно","Der Kaffee schmeckt grauenhaft."],
 ["au2","möglich","возможный, возможно","Ja, das ist möglich."],
 ["au3","furchtbar","ужасный, страшный","Das Wetter ist furchtbar."],
