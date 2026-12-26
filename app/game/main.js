@@ -193,15 +193,15 @@ function runView(){const s=setOf(V.id),to=V.from,title=V.kind==="train"?"Тре�
     </div>
     ${bad.length?`<div class="sec"><h2>Где ошибся</h2></div><div class="terms">${bad.map(termRow).join("")}</div>`:""}<div class="btns dock">${to==="home"&&nextStep()?`<button class="btn go big" data-a="game" data-g="${nextStep()}" data-id="all" data-from="home">Дальше: ${stepName(nextStep())}</button>`:`<button class="btn go big" data-a="game" data-g="${V.kind}" data-id="${V.id}" data-from="${to}">Ещё раунд</button>`}<button class="btn lst big" data-a="nav" data-to="${to}">Закончить</button></div>`}
   const e=V.q[0],c=cardBy(e.id),a=V.ans,ru=esc(c.d),de=esc(c.t),left=new Set(V.q.map(x=>x.id)).size,done=V.total-left;
-  const say=`<button class="ib" data-a="say" data-t="${de}" aria-label="Произнести">${I.say}</button>`;
-  let h="";const big=(lab,x,extra="",lang="de",sub="")=>`<div class="qhead">${mood(a?a.ok?"ok":"no":"")}<div class="lab">${lab}</div>${extra}${x?giant(x,88,lang):""}${sub}</div>`;
+  const say=snd(c.t);
+  let h="";const big=(lab,x,extra="",lang="de",sub="")=>scene(e.t,a?a.ok?"ok":"no":"",lab,x||lang==="de"&&!sub.startsWith(`<div class="hearp`)?extra+(x?giant(x,88,lang):"")+sub:"",sub.startsWith(`<div class="hearp`)?sub:"");
   const opts=(lab=x=>esc(x.d))=>`<div class="opts">${V.opts.map((o,i)=>{const x=cardBy(o);if(!x)return"";const k=a?(o===c.id?"ok":a.pick===o?"no":""):"";return`<button class="opt ${k}" data-a="rmc" data-o="${o}" ${a?"disabled":""}><kbd>${i+1}</kbd>${lab(x)}</button>`}).join("")}</div>`;
   if(e.t==="new")h=big("Новое слово",c.t,say,"de",`<p class="newru">${ru}</p>${note(c)}${ruleOf(c)?`<p class="rule">${ruleOf(c)}</p>`:""}`)+`<p class="say2">Скажи вслух 2–3 раза и представь его. Скоро спрошу</p><button class="btn go big" data-a="rnext" id="rnext">Запомнил</button>`;
   if(e.t==="mc")h=big("Что это значит?",c.t,say)+opts();
-  if(e.t==="hear")h=big("Послушай и выбери перевод",a||V.hint?c.t:"",a||V.hint?say:"","de",a||V.hint?"":`<button class="btn hearb" data-a="say" data-t="${de}">${I.say}Послушать</button>`)+opts()+(a||V.hint?"":`<div class="tools one"><button data-a="rhint">Не слышно, показать слово</button></div>`);
-  if(e.t==="cloze"){const w=bareOf(c);h=big("Вставь слово в предложение","","","de",`<div class="gt long" lang="de">${esc(V.sent[0])}<span class="gap">${a?esc(w):"&nbsp;"}</span>${esc(V.sent[1])}</div><p class="newru muted">${ru}</p>`)+opts(x=>esc(bareOf(x)))}
-  if(e.t==="plural")h=big("Как будет много?",c.t,"","de",`<p class="newru muted">${ru}</p>`)+`<div class="opts">${V.opts.map((o,i)=>`<button class="opt ${a?("die "+o===pluralOf(c)?"ok":a.pick===o?"no":""):""}" data-a="rpl" data-o="${esc(o)}" ${a?"disabled":""}><kbd>${i+1}</kbd>die ${esc(o)}</button>`).join("")}</div>`;
-  if(e.t==="art")h=big("Какой артикль?",bareOf(c),"","de",`<p class="newru muted">${ru}</p>`)+`<div class="arts">${["der","die","das"].map((x,i)=>`<button class="opt a-${x} ${a?(c.t.startsWith(x+" ")?"ok":a.pick===x?"no":"dim"):""}" data-a="rart" data-o="${x}" ${a?"disabled":""}><kbd class="key">${i+1}</kbd>${x}</button>`).join("")}</div>`;
+  if(e.t==="hear")h=big("Послушай и выбери перевод",a||V.hint?c.t:"",a||V.hint?say:"","de",a||V.hint?"":`<div class="hearp"><button class="btn hearb" data-a="say" data-s="0" data-t="${de}">${NI.say}Послушать</button><button class="btn hearb slow" data-a="say" data-s="1" data-t="${de}">${NI.slow}Медленно</button></div>`)+opts()+(a||V.hint?"":`<div class="tools one"><button data-a="rhint">Не слышно, показать слово</button></div>`);
+  if(e.t==="cloze"){const w=bareOf(c);h=big("Вставь слово","",a?say:"","de",`<div class="gt long" lang="de">${esc(V.sent[0])}<span class="gap">${a?esc(w):"&nbsp;"}</span>${esc(V.sent[1])}</div><p class="newru muted">${ru}</p>`)+opts(x=>esc(bareOf(x)))}
+  if(e.t==="plural")h=big("Как будет много?",c.t,a?say:"","de",`<p class="newru muted">${ru}</p>`)+`<div class="opts">${V.opts.map((o,i)=>`<button class="opt ${a?("die "+o===pluralOf(c)?"ok":a.pick===o?"no":""):""}" data-a="rpl" data-o="${esc(o)}" ${a?"disabled":""}><kbd>${i+1}</kbd>die ${esc(o)}</button>`).join("")}</div>`;
+  if(e.t==="art")h=big("Какой артикль?",bareOf(c),a?say:"","de",`<p class="newru muted">${ru}</p>`)+`<div class="arts">${["der","die","das"].map((x,i)=>`<button class="opt a-${x} ${a?(c.t.startsWith(x+" ")?"ok":a.pick===x?"no":"dim"):""}" data-a="rart" data-o="${x}" ${a?"disabled":""}><kbd class="key">${i+1}</kbd>${x}</button>`).join("")}</div>`;
   if(e.t==="build"||e.t==="phrase"){const ph=e.t==="phrase",noun=!ph&&ART.test(c.t),out=V.use.map(i=>V.tl[i]);
     h=big(ph?"Собери фразу по-немецки":"Собери слово по-немецки",c.d,"","ru")
     +(noun?`<div class="arts sm">${["der","die","das"].map(x=>`<button class="opt a-${x} ${V.art===x?"pick":""}" aria-pressed="${V.art===x}" data-a="rpa" data-o="${x}" ${a?"disabled":""}>${x}</button>`).join("")}</div>`:"")
@@ -213,9 +213,9 @@ function runView(){const s=setOf(V.id),to=V.from,title=V.kind==="train"?"Тре�
     <div class="tools"><button data-a="rhint">Подсказка</button><button data-a="rskip">Не помню</button></div>`)}
   const CH=["Верно","Супер","Точно","Красавчик","Есть"];
   const more=a?note(c)+(e.t==="art"&&ruleOf(c)?`<p class="rule">${ruleOf(c)}</p>`:""):"";
-  const fb=a?`<div class="panel ${a.ok?"ok":"no"}" role="status"><div class="in"><h3><span class="pi">${a.ok?I.ok:I.x}</span>${a.ok?CH[(V.fin.length+V.row)%CH.length]:"Мимо"}${a.pts?`<span class="pts">+${a.pts}</span>`:""}</h3><p class="pw" lang="de">${dw(c.t)}</p><p>${ru}</p>${!a.ok&&a.given?`<p class="giv ${["mc","hear","cloze","plural"].includes(e.t)?"dup":""}">Твой ответ: «${esc(a.given)}»</p>`:""}${a.msg?`<p>${a.msg}</p>`:""}</div>${more?`<div class="nx">${more}</div>`:""}<button class="btn co big" data-a="rnext" id="rnext">Дальше</button></div>`:"";
+  const fb=a?`<div class="panel ${a.ok?"ok":"no"}" role="status"><div class="in"><h3><span class="pi">${a.ok?I.ok:I.x}</span>${a.ok?CH[(V.fin.length+V.row)%CH.length]:"Мимо"}${a.pts?`<span class="pts">+${a.pts}</span>`:""}</h3><p class="pw" lang="de">${dw(c.t)}</p><p>${ru}</p>${!a.ok&&a.given?`<p class="giv ${["mc","hear","cloze","plural"].includes(e.t)?"dup":""}">Твой ответ: «${esc(a.given)}»</p>`:""}${a.msg?`<p>${a.msg}</p>`:""}</div>${more?`<div class="nx">${more}</div>`:""}<button class="btn big" data-a="rnext" id="rnext">Дальше</button></div>`:"";
   const m=mult(V.row);
-  return`${top(title,to)}${m>1?`<span class="chip combo">×${String(m).replace(".",",")}</span>`:""}<span class="chip">+${V.got}</span></div><div class="pbar" role="progressbar" aria-label="Готово ${done} из ${V.total}" aria-valuenow="${done}" aria-valuemax="${V.total}"><i style="width:${Math.max(4,done/V.total*100)}%"></i></div><div class="qbox run ${a?"ans a-"+e.t:""} ${e.t==="type"&&!a?"top0":""}">${h}</div>${fb}`}
+  return`${top(title,to)}${m>1?`<span class="chip combo">×${String(m).replace(".",",")}</span>`:""}${got(V.got)}</div><div class="pbar" role="progressbar" aria-label="Готово ${done} из ${V.total}" aria-valuenow="${done}" aria-valuemax="${V.total}"><i style="width:${Math.max(4,done/V.total*100)}%"></i></div><div class="qbox run ${a?"ans a-"+e.t:""} ${e.t==="type"&&!a?"top0":""}">${h}</div>${fb}`}
 function tryBuild(){const e=V.q[0],c=cardBy(e.id);if(V.use.length<V.tl.length)return render();
   const got=V.use.map(i=>V.tl[i]);
   if(e.t==="phrase"){const g=got.join(" "),w=c.t.trim().replace(/[.?!]$/,"").replace(/\s+/g," ");return answerRun(g===w,{given:g})}
@@ -233,8 +233,8 @@ function flashView(){const k="flash:"+V.id;
   if(V.end){const bad=[...new Set(V.bad)].map(cardBy).filter(Boolean);return`${top("Молния",V.from)}</div><div class="fin"><div class="sumc">${mood("ok")}<h1>${V.rec?"Новый рекорд":"Время вышло"}</h1><div class="sum">+${V.got}</div><p>Верно ${V.ok}, ошибок ${V.no}, рекорд ${DB.best[k]||0}</p></div>${newsHtml()}<div class="card">${xpBar()}</div></div>
     ${bad.length?`<div class="sec"><h2>Где ошибся</h2></div><div class="terms">${bad.map(termRow).join("")}</div>`:""}<div class="btns dock"><button class="btn go big" data-a="game" data-g="flash" data-id="${V.id}" data-from="${V.from}">Ещё раз</button><button class="btn lst big" data-a="nav" data-to="${V.from}">Закончить</button></div>`}
   const c=cardBy(V.cur),x=cardBy(V.show);
-  return`${top("Молния",V.from)}<span class="chip">${V.ok} верно</span><span class="clock" id="clock">${Math.max(0,Math.ceil((V.t1-Date.now())/1000))} с</span></div>
-  <div class="qbox run fl ${V.last===undefined?"":V.last?"good":"bad"}"><div class="qhead">${mood(V.last===undefined?"":V.last?"ok":"no")}<div class="lab">Это правильный перевод?</div>${giant(c.t,88)}<p class="newru">${esc(x.d)}</p></div><div class="tf"><button class="opt" data-a="ffl" data-o="0"><kbd class="key">←</kbd>${I.x}Нет</button><button class="opt" data-a="ffl" data-o="1">${I.ok}Да<kbd class="key">→</kbd></button></div></div>`}
+  return`${top("Молния",V.from)}${got(V.ok)}<span class="clock" id="clock">${Math.max(0,Math.ceil((V.t1-Date.now())/1000))} с</span></div>
+  <div class="qbox run fl ${V.last===undefined?"":V.last?"good":"bad"}">${scene("flash",V.last===undefined?"":V.last?"ok":"no","Это правильный перевод?",giant(c.t,88)+`<p class="newru">${esc(x.d)}</p>`)}<div class="tf"><button class="opt" data-a="ffl" data-o="0"><kbd class="key">←</kbd>${I.x}Нет</button><button class="opt" data-a="ffl" data-o="1">${I.ok}Да<kbd class="key">→</kbd></button></div></div>`}
 const termRow=x=>`<div class="term"><b><span class="dot ${x.lv===2?"k":x.lv===1?"l":""}"></span>${dw(x.t)}</b><span>${esc(x.d)}${note(x,1)}</span>
    <div class="acts"><button data-a="say" data-t="${esc(x.t)}" aria-label="Произнести">${I.say}</button><button class="${x.st?"on":""}" data-a="star" data-c="${x.id}" aria-label="${x.st?"Убрать из избранного":"В избранное"}">${x.st?I.star:I.starO}</button></div></div>`;
 const RH={
@@ -295,6 +295,11 @@ const xpBar=()=>{const l=lvl(),a=NEED(l),b=NEED(l+1);return`<div class="xp"><div
 // крупное слово подгоняется под ширину карточки
 const PC=matchMedia("(min-width:1024px)");
 function fit(){document.querySelectorAll(".fit").forEach(e=>{const s=e.firstElementChild,W=e.clientWidth;if(!s||!W)return;s.style.fontSize="100px";const w=s.getBoundingClientRect().width;s.style.fontSize=Math.max(24,Math.min(PC.matches?+e.dataset.max:64,innerHeight*.13,(W-2)/w*100))+"px"})}
+// звук и рядом черепаха: то же слово медленно
+const snd=t=>`<div class="snd"><button class="ib slow" data-a="say" data-s="1" data-t="${esc(t)}" aria-label="Произнести медленно" title="Медленно">${NI.slow}</button><button class="ib" data-a="say" data-s="0" data-t="${esc(t)}" aria-label="Произнести" title="Послушать">${NI.say}</button></div>`;
+// вопрос: сцена в цвете игры, слово на белой карточке
+const scene=(t,st,lab,plate,out="")=>`<div class="qhead g-${t}"><div class="ask">${mood(st)}<div class="lab">${lab}</div></div>${plate?`<div class="plate">${plate}</div>`:""}${out}</div>`;
+const got=n=>`<span class="chip got">${NI.aw}${n}</span>`;
 const giant=(t,max=88,lang="de")=>{const x=String(t),h=lang==="de"?dw(x):esc(x);return x.length>16&&/\s/.test(x)?`<div class="gt long" lang="${lang}">${h}</div>`:`<div class="gt fit" data-max="${max}" lang="${lang}"><span>${h}</span></div>`};
 addEventListener("resize",fit);document.fonts?.ready.then(fit);document.fonts?.addEventListener?.("loadingdone",fit);
 
@@ -311,6 +316,7 @@ const NI=Object.fromEntries(Object.entries({
  mute:'<path d="M11.300 4.300 7 8H4.500A1.500 1.500 0 0 0 3 9.500v5A1.500 1.500 0 0 0 4.500 16H7l4.300 3.700c.7.500 1.700 0 1.700-.8V5.100c0-.8-1-1.300-1.700-.8z" opacity=".5"/><path d="m16.500 9.500 5 5M21.500 9.500l-5 5" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/>',
  cat:'<rect x="3" y="3" width="5.500" height="18" rx="1.800"/><rect x="9.500" y="6" width="5" height="15" rx="1.800" opacity=".55"/><rect x="16" y="4" width="5" height="17" rx="1.800" transform="rotate(-9 18.500 12.500)"/>',
  user:'<circle cx="12" cy="7.500" r="4.500"/><path d="M12 13.500c-4.700 0-8.500 2.900-8.500 6.500 0 1.100.9 2 2 2h13c1.100 0 2-.9 2-2 0-3.600-3.800-6.500-8.500-6.500z"/>',
+ slow:'<path d="M3 15a7.500 7.500 0 0 1 15 0z"/><path d="M18.300 15.500V12a2.200 2.200 0 1 1 4.400 0v.6c0 1.700-1.300 2.900-3 2.900z" opacity=".6"/><rect x="4.800" y="16" width="3.600" height="4" rx="1.600" opacity=".6"/><rect x="12.600" y="16" width="3.600" height="4" rx="1.600" opacity=".6"/>',
  fire:'<path d="M12.8 2.2c.5 3.6-1.3 5-2.9 6.9-.5-.8-.8-1.500-.9-2.500C6.300 8.800 4.800 11.500 4.800 14.300a7.200 7.200 0 0 0 14.400 0c0-5-3.500-7.600-6.400-12.100z"/>'
 }).map(([k,v])=>[k,`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${v}</svg>`]));
 const TABS=[["home","Сегодня"],["games","Игры"],["sets","Слова"],["aw","Награды"]];
@@ -430,8 +436,8 @@ function cardsView(){
   <div class="pbar"><i style="width:${V.i/n*100}%"></i></div>
   <div class="fc ${V.flip?"flip":""}" id="fc" tabindex="0" role="button" aria-label="Карточка, нажми чтобы перевернуть">
    <span class="stamp l" id="stl">Ещё учу</span><span class="stamp k" id="stk">Знаю</span>
-   <div class="in"><div class="face"><span class="lab">${tFirst?"По-немецки":"По-русски"}</span>${tFirst?`<button class="say" data-a="say" data-t="${esc(c.t)}" aria-label="Произнести">${I.say}</button>`:""}<button class="star ${c.st?"on":""}" data-a="star" data-c="${c.id}" aria-label="Избранное">${c.st?I.star:I.starO}</button><div class="w${Q(c).length>14?" long":""}" lang="${DB.prefs.dir==="td"?"de":"ru"}">${qh(c)}</div><span class="tip">${PC.matches?"Пробел: перевернуть · ← ещё учу · → знаю":"Нажми, чтобы перевернуть · свайп влево или вправо"}</span></div>
-   <div class="face b"><span class="lab">${tFirst?"По-русски":"По-немецки"}</span>${!tFirst?`<button class="say" data-a="say" data-t="${esc(c.t)}" aria-label="Произнести">${I.say}</button>`:""}<div class="w${A(c).length>14?" long":""}" lang="${DB.prefs.dir==="td"?"ru":"de"}">${ah(c)}</div>${note(c)}</div></div></div>
+   <div class="in"><div class="face"><span class="lab">${tFirst?"По-немецки":"По-русски"}</span>${tFirst?`<button class="say slow" data-a="say" data-s="1" data-t="${esc(c.t)}" aria-label="Произнести медленно" title="Медленно">${NI.slow}</button><button class="say" data-a="say" data-s="0" data-t="${esc(c.t)}" aria-label="Произнести">${NI.say}</button>`:""}<button class="star ${c.st?"on":""}" data-a="star" data-c="${c.id}" aria-label="Избранное">${c.st?I.star:I.starO}</button><div class="w${Q(c).length>14?" long":""}" lang="${DB.prefs.dir==="td"?"de":"ru"}">${qh(c)}</div><span class="tip">${PC.matches?"Пробел: перевернуть · ← ещё учу · → знаю":"Нажми, чтобы перевернуть · свайп влево или вправо"}</span></div>
+   <div class="face b"><span class="lab">${tFirst?"По-русски":"По-немецки"}</span>${!tFirst?`<button class="say slow" data-a="say" data-s="1" data-t="${esc(c.t)}" aria-label="Произнести медленно" title="Медленно">${NI.slow}</button><button class="say" data-a="say" data-s="0" data-t="${esc(c.t)}" aria-label="Произнести">${NI.say}</button>`:""}<div class="w${A(c).length>14?" long":""}" lang="${DB.prefs.dir==="td"?"ru":"de"}">${ah(c)}</div>${note(c)}</div></div></div>
   <div class="fbtns"><button class="l" data-a="fc" data-k="0">${I.x}Ещё учу <em>${V.l.length}</em></button><button class="k" data-a="fc" data-k="1">${I.ok}Знаю <em>${V.k.length}</em></button></div>
   <div class="tools"><button data-a="fcUndo" ${V.hist.length?"":"disabled"}>${I.undo}Назад</button><button data-a="pref" data-p="shuffle" aria-pressed="${DB.prefs.shuffle}">${I.mix}Перемешать</button><button data-a="pref" data-p="starred" aria-pressed="${DB.prefs.starred}">${I.star}Избранные</button><button data-a="dir">${I.swap}${tFirst?"Нем → рус":"Рус → нем"}</button></div>`}
 function fcAnswer(know){const s=setOf(V.id),c=s.cards.find(x=>x.id===V.order[V.i]);V.hist.push({id:c.id,old:Object.fromEntries(REP.map(k=>[k,c[k]])),know});
@@ -451,17 +457,18 @@ function nextLearn(){const s=setOf(V.id);const active=shuffle(V.ids.filter(i=>V.
   let id=active.find(i=>i!==V.last)||active[0];V.last=id;const c=s.cards.find(x=>x.id===id);
   const o=odd(s,c),type=V.stage[id]===0&&o.length?"mc":"wr";
   V.q={id,type,opts:type==="mc"?shuffle([c,...o]).map(x=>x.id):null};V.ans=null;render()}
+const dirBtn=()=>`<div class="tools one"><button data-a="dir">${I.swap}${DB.prefs.dir==="td"?"Нем → рус":"Рус → нем"}</button></div>`;
+const verdict=(a,c,yes,next,more="")=>`<div class="panel ${a.ok?"ok":"no"}" role="status"><div class="in"><h3><span class="pi">${a.ok?I.ok:I.x}</span>${a.ok?yes:"Мимо"}</h3><p class="pw">${ah(c)}</p>${!a.ok&&a.given?`<p class="giv">Твой ответ: «${esc(a.given)}»</p>`:""}</div>${note(c)||more?`<div class="nx">${note(c)}${more}</div>`:""}<button class="btn big" data-a="${next}" id="${next}">Дальше</button></div>`;
 function learnView(){const s=setOf(V.id),tot=V.ids.length,done=V.ids.filter(i=>V.stage[i]>=2).length,half=V.ids.filter(i=>V.stage[i]===1).length;
   const head=`${top("Заучивание","set")}<span class="chip">${done} / ${tot}</span></div><div class="pbar"><i style="width:${(done+half/2)/tot*100}%"></i></div>`;
   if(!V.q)return head+`<div class="res">${mood("ok")}<h2>Весь набор выучен</h2><p class="muted">${words(tot)} пройдено и с выбором, и письменно.</p><div class="btns"><button class="btn co big" data-a="mode" data-m="test" data-id="${s.id}">Пройти тест</button><button class="btn ghost big" data-a="learnReset">Начать заново</button></div></div>`;
   const c=s.cards.find(x=>x.id===V.q.id),a=V.ans;
   let body="";
-  if(V.q.type==="mc")body=`<div class="lab">Выбери правильный ответ</div><div class="opts ${a?"lans":""}">${V.q.opts.map((o,i)=>{const x=s.cards.find(y=>y.id===o);const cls=a?(o===c.id?"ok":a.pick===o?"no":""):"";return`<button class="opt ${cls}" data-a="lmc" data-o="${o}" ${a?"disabled":""}><kbd>${i+1}</kbd>${esc(A(x))}</button>`}).join("")}</div>`;
-  else body=`<div class="lab">Напиши ответ</div>${a?"":`<form class="answer" data-a-submit="lwr"><input class="inp" id="lin" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Твой ответ" aria-label="Твой ответ"><button class="btn co">Ответить</button></form><button class="btn ghost" data-a="lskip">Не знаю</button>`}`;
-  let fb="";if(a)fb=a.ok?`<div class="fb ok">${["Отлично.","Верно.","Так держать.","Супер."][c.id.charCodeAt(c.id.length-1)%4]} ${esc(A(c))}</div>`
-    :`<div class="fb no">${a.given?`Ты ответил: «${esc(a.given)}»<br>`:""}Правильно: <b>${esc(A(c))}</b>${V.q.type==="wr"&&a.given?`<br><button class="btn ghost" data-a="lover">Я ответил правильно</button>`:""}</div>`;
-  return head+`<div class="qbox"><div class="qhead">${mood(a?a.ok?"ok":"no":"")}<div class="lab">${V.q.type==="mc"?"Выбери перевод":"Переведи"}</div><div class="w"><span>${qh(c)}</span>${DB.prefs.dir==="td"?`<button class="ib" data-a="say" data-t="${esc(c.t)}" aria-label="Произнести">${I.say}</button>`:""}</div></div>${body}${fb}${a?note(c):""}${a?`<button class="btn big" data-a="lnext" id="lnext">Дальше</button>`:""}</div>
-  <div class="tools one"><button data-a="dir">${I.swap}${DB.prefs.dir==="td"?"Нем → рус":"Рус → нем"}</button></div>`}
+  if(V.q.type==="mc")body=`<div class="opts ${a?"lans":""}">${V.q.opts.map((o,i)=>{const x=s.cards.find(y=>y.id===o);const cls=a?(o===c.id?"ok":a.pick===o?"no":""):"";return`<button class="opt ${cls}" data-a="lmc" data-o="${o}" ${a?"disabled":""}><kbd>${i+1}</kbd>${esc(A(x))}</button>`}).join("")}</div>`;
+  else body=`${a?"":`<form class="answer" data-a-submit="lwr"><input class="inp" id="lin" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Твой ответ" aria-label="Твой ответ"><button class="btn co">Ответить</button></form><div class="tools one"><button data-a="lskip">Не знаю</button></div>`}`;
+  const fb=a?verdict(a,c,["Отлично","Верно","Так держать","Супер"][c.id.charCodeAt(c.id.length-1)%4],"lnext",V.q.type==="wr"&&a.given?`<button class="btn" data-a="lover">Я ответил правильно</button>`:""):"";
+  const w=`${DB.prefs.dir==="td"?snd(c.t):""}<div class="w"><span>${qh(c)}</span></div>`;
+  return head+`<div class="qbox run ${a?"ans":""}">${scene(V.q.type==="mc"?"mc":"type",a?a.ok?"ok":"no":"",V.q.type==="mc"?"Выбери перевод":"Переведи",w)}${body}${a?"":dirBtn()}</div>${fb}`}
 function learnAnswer(ok,info){const s=setOf(V.id),c=s.cards.find(x=>x.id===V.q.id),old=Object.fromEntries(REP.map(k=>[k,c[k]]));if(ok)gain(V.q.type==="mc"?3:8);sfx(ok?"ok":"no");
   if(ok){V.stage[c.id]++;if(V.stage[c.id]>=2){rep(c,true);c.lv=2}else if(c.lv===0)c.lv=1}else{V.stage[c.id]=0;rep(c,false)}twins(c);
   V.ans={ok,old,...info};if(!VIRT[s.id])DB.last=s.id;save();render();setTimeout(()=>$("#lnext")?.focus(),30)}
@@ -516,10 +523,8 @@ function writeView(){const s=setOf(V.id),n=V.order.length;
   if(V.i>=n){const p=Math.round(V.ok/n*100);return`${top("Письмо","set")}</div><div class="res">${mood(p>=60?"ok":"")}<h2>Раунд окончен</h2><div class="rrow"><div class="ring" style="--p:${p}"><b>${p}%</b></div><div><b>${V.ok} из ${n}</b> без ошибок</div></div><button class="btn co big" data-a="mode" data-m="write" data-id="${s.id}">Ещё раунд</button></div>`}
   const c=s.cards.find(x=>x.id===V.order[V.i]),a=V.ans;
   return`${top(`${V.i+1} / ${n}`,"set")}<span class="chip">${V.ok} верно</span></div><div class="pbar"><i style="width:${V.i/n*100}%"></i></div>
-  <div class="qbox"><div class="qhead">${mood(a?a.ok?"ok":"no":"")}<div class="lab">Напиши ${DB.prefs.dir==="td"?"перевод":"по-немецки"}</div><div class="w"><span>${qh(c)}</span></div></div>
-  ${a?`<div class="fb ${a.ok?"ok":"no"}">${a.ok?"Верно: "+esc(A(c)):`Правильно: <b>${esc(A(c))}</b>${a.given?`<br>Ты ответил: «${esc(a.given)}»`:""}`}</div>${note(c)}<button class="btn big" data-a="wnext" id="wnext">Дальше</button>`
-   :`<form class="answer" data-a-submit="wgo"><input class="inp" id="win" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Ответ" aria-label="Ответ"><button class="btn co">Проверить</button></form><button class="btn ghost" data-a="wskip">Показать ответ</button>`}</div>
-  <div class="tools one"><button data-a="dir">${I.swap}${DB.prefs.dir==="td"?"Нем → рус":"Рус → нем"}</button></div>`}
+  <div class="qbox run ${a?"ans":""}">${scene("type",a?a.ok?"ok":"no":"",`Напиши ${DB.prefs.dir==="td"?"перевод":"по-немецки"}`,`<div class="w"><span>${qh(c)}</span></div>`)}
+  ${a?"":`<form class="answer" data-a-submit="wgo"><input class="inp" id="win" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Ответ" aria-label="Ответ"><button class="btn co">Проверить</button></form><div class="tools"><button data-a="wskip">Показать ответ</button><button data-a="dir">${I.swap}${DB.prefs.dir==="td"?"Нем → рус":"Рус → нем"}</button></div>`}</div>${a?verdict(a,c,"Верно","wnext"):""}`}
 
 // ================= EDITOR / IMPORT =================
 function openEditor(id){const s=id&&setOf(id);
@@ -659,7 +664,7 @@ const H={...RH,
  mo:()=>{V.mo=!V.mo;const y=scrollY;render();scrollTo(0,y)},
  filt:e=>{V.f=e.dataset.f;V.n=30;const y=scrollY;render();scrollTo(0,y)},more:()=>{V.n=(V.n||30)+30;$("#terms").innerHTML=V.v==="sets"?setsBody():termList(pickList())},
  mode:e=>{const id=e.dataset.id,m=e.dataset.m;if(!VIRT[id])DB.last=id;save();if(m==="cards")startCards(id);else if(m==="learn")startLearn(id);else if(m==="test")go("test",{id});else if(m==="match")go("match",{id});else startWrite(id);window.scrollTo(0,0)},
- say:e=>speak(e.dataset.t),up:()=>scrollTo({top:0,behavior:"smooth"}),
+ say:e=>speak(e.dataset.t,e.dataset.s&&e.dataset.s==="1"),up:()=>scrollTo({top:0,behavior:"smooth"}),
  star:e=>{for(const s of DB.sets){const c=s.cards.find(x=>x.id===e.dataset.c);if(c)c.st=!c.st}save();const y=scrollY;render();scrollTo(0,y)},
  fc:e=>fcAnswer(e.dataset.k==="1"),
  fcUndo:()=>{const h=V.hist.pop();if(!h)return;const c=setOf(V.id).cards.find(x=>x.id===h.id);back(c,h.old);twins(c);(h.know?V.k:V.l).pop();V.i--;V.flip=false;save();render()},

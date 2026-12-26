@@ -27,8 +27,8 @@ if(sys)try{speechSynthesis.getVoices()}catch(e){} // список грузитс
 function sysSay(t,slow){if(!sys)return;const u=new SpeechSynthesisUtterance(t),v=best();if(v)u.voice=v;u.lang="de-DE";u.rate=slow?.55:.9;speechSynthesis.speak(u)}
 
 const au=new Audio();let said="",saidAt=0,turn=0;
-// второе нажатие за 4 секунды: то же слово медленно
-export async function speak(t){t=t.trim();if(!t)return;const my=++turn,slow=said===t&&Date.now()-saidAt<4000;said=slow?"":t;saidAt=Date.now();
+// slow задают кнопки со своей черепахой; без него второе нажатие за 4 секунды повторяет медленно
+export async function speak(t,slow){t=t.trim();if(!t)return;const my=++turn;slow??=said===t&&Date.now()-saidAt<4000;said=slow?"":t;saidAt=Date.now();
   au.pause();if(sys)speechSynthesis.cancel();
   const play=src=>{if(my!==turn)return;au.src=src;au.preservesPitch=true;au.defaultPlaybackRate=au.playbackRate=slow?.65:1;return au.play()};
   // запрет автозвука и прерывание новым словом не повод включать запасной голос
