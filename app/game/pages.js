@@ -42,36 +42,98 @@ const developer=()=>`<section class="devh"><div><span class="tag">О разра�
 const privacy=()=>`<article class="card abt priv"><h1>Политика конфиденциальности</h1><p class="lead">Коротко: учиться можно без аккаунта, тогда слова остаются в твоём браузере. Рекламы нет, данные не продаются. Посещения считает Яндекс Метрика, её можно отключить кнопкой ниже.</p>
  <h2>Кто отвечает</h2><p>Леван Лазаров, разработчик сайта. Написать можно в ${out(TG,"Телеграм")} или на <a href="mailto:levanlazarov20@gmail.com">levanlazarov20@gmail.com</a>. Остальные контакты на странице <a href="/developer" data-a="tab" data-to="dev">О разработчике</a>.</p>
  <h2>Что хранится в браузере</h2><p>Твои слова, прогресс, очки, настройки и ответ про куки. До закрытия вкладки ещё и место, на котором ты остановился. Страницы и озвучка сохраняются, чтобы сайт работал без интернета. Всё это можно стереть в настройках браузера.</p>
- <h2>Что хранится в аккаунте</h2><p>Аккаунт нужен, только чтобы слова были на всех устройствах. На сервере лежат:</p><ul><li>логин и отпечаток пароля. Сам пароль не хранится, узнать его по отпечатку нельзя;</li><li>слова, прогресс и настройки;</li><li>наборы, которыми ты поделился. Их видит каждый, у кого есть ссылка;</li><li>если включить напоминания: адрес для уведомлений, час и часовой пояс.</li></ul><p>При входе и регистрации сервер около часа помнит IP-адрес, чтобы никто не подбирал пароли. Сервер арендован у хостинга HostVDS. Резервные копии базы удаляются примерно через две недели.</p>
+ <h2>Что хранится в аккаунте</h2><p>Аккаунт нужен, только чтобы слова были на всех устройствах. На сервере лежат:</p><ul><li>логин и отпечаток пароля. Сам пароль не хранится, узнать его по отпечатку нельзя;</li><li>слова, прогресс и настройки;</li><li>наборы, которыми ты поделился. Их видит каждый, у кого есть ссылка;</li><li>почта, если ты её добавил. Нужна только для восстановления пароля;</li><li>если включить напоминания: адрес для уведомлений, час и часовой пояс.</li></ul><p>При входе и регистрации сервер около часа помнит IP-адрес, чтобы никто не подбирал пароли. Сервер арендован у хостинга HostVDS. Резервные копии базы удаляются примерно через две недели.</p>
  <h2>Куки</h2><ul><li><b>Необходимая.</b> Одна кука помнит, что ты вошёл в аккаунт. Живёт 180 дней или до выхода.</li><li><b>Статистика.</b> Куки Яндекс Метрики. Ставятся при открытии сайта, если ты её не отключил.</li></ul>
  <h2>Яндекс Метрика</h2><p>Показывает, какие страницы полезны, а где люди путаются. Метрика получает адреса открытых страниц, откуда ты пришёл, IP-адрес, примерный город, браузер, размер экрана и запись действий: прокрутку, клики, движения мыши. Данные обрабатывает ООО «Яндекс» по своим ${out("https://yandex.ru/legal/confidential/","правилам")}. После отключения счётчик в этом браузере больше не загружается, а его куки удаляются.</p>
  <div class="btns" id="cookset"></div>
- <h2>Кому ещё уходят данные</h2><ul><li>Напоминания доставляет служба уведомлений твоего браузера: Google, Apple, Mozilla или Microsoft.</li><li>Если скачать голос для своих слов, файл придёт с сайта Hugging Face, и он увидит твой IP-адрес. Сами слова никуда не отправляются.</li></ul>
- <h2>Как удалить данные</h2><p>Напиши мне с просьбой удалить аккаунт и укажи логин. Удалю его вместе со словами, из резервных копий он исчезнет ещё примерно через две недели. Так же можно узнать, что о тебе хранится.</p>
+ <h2>Кому ещё уходят данные</h2><ul><li>Письма для восстановления пароля доставляет сервис Resend. Он получает твою почту и текст письма, где есть логин.</li><li>Напоминания доставляет служба уведомлений твоего браузера: Google, Apple, Mozilla или Microsoft.</li><li>Если скачать голос для своих слов, файл придёт с сайта Hugging Face, и он увидит твой IP-адрес. Сами слова никуда не отправляются.</li></ul>
+ <h2>Как удалить данные</h2><p>Открой <a href="/profile" data-a="tab" data-to="me">профиль</a> и нажми «Удалить аккаунт». Логин, почта, слова и прогресс сотрутся сразу, из резервных копий исчезнут примерно через две недели. Если не получается войти или хочешь узнать, что о тебе хранится, напиши мне.</p>
  <p class="muted small">Обновлено 26 декабря 2026 года</p></article>`;
 const OWN={"/developer":developer,"/privacy":privacy};
+
+// ===== правила: der, die, das, множественное число, Dativ =====
+// слово на кнопке: нажал и услышал
+const de=(t,x="")=>`<button class="rw" data-a="say" data-t="${esc(t)}" lang="de">${t.replace(/^(der|die|das)(?= )/,'<span class="g-$1">$1</span>')}${x?`<small lang="ru">${x}</small>`:""}</button>`;
+const ws=(...l)=>`<div class="rws">${l.map(x=>Array.isArray(x)?de(...x):de(x)).join("")}</div>`;
+const tile=(c,h,t,w)=>`<section class="rg r-${c}"><h3 lang="de">${h}</h3><p>${t}</p>${w}</section>`;
+const part=(h,p="")=>`<div class="sec"><h2>${h}</h2>${p&&`<p>${p}</p>`}</div>`;
+const play=(g,t)=>`<div class="rplay card cont"><div><small>Закрепи в игре</small><b>${t}</b></div><button class="btn co" data-a="game" data-g="${g}" data-id="all" data-from="games">Играть</button></div>`;
+// сколько таких слов в наших темах: считаем, а не выдумываем
+const NOUNS=[...new Set(CATALOG.flatMap(p=>p.cards.filter(c=>/^(der|die|das) \S+$/.test(c[1])&&!/Только множественное/.test(c[3]||"")).map(c=>c[1])))];
+const share=(end,art)=>{const l=NOUNS.filter(w=>w.endsWith(end));return[l.filter(w=>w.startsWith(art)).length,l.length]};
+const [E1,E2]=share("e","die"),[U1,U2]=share("ung","die");
+export const RULES={
+"der-die-das":{name:"Der, die, das",sub:"как угадать артикль",
+ title:"Der, die, das: как определить артикль в немецком | Umlautik",h1:"Der, die, das: как определить артикль",
+ desc:"Как определить род немецкого слова по окончанию и смыслу: -ung, -heit и -keit всегда die, -chen всегда das, -ling и -ismus всегда der. Таблица, примеры и исключения.",
+ html:()=>`<div class="card abt"><p>Род немецкого слова не совпадает с русским: <b>das Mädchen</b> (девочка) среднего рода, <b>der Löffel</b> (ложка) мужского. Но часто его выдаёт окончание. Нажми на слово, чтобы его услышать.</p></div>
+ ${part("Окончания, которые не подводят")}<div class="rgs">
+ ${tile("die","-ung -heit -keit -schaft","Всегда <b>die</b>, если это именно окончание. В наших темах слов на -ung "+U2+", и "+(U1===U2?"все":U1)+" с die.",ws(["die Wohnung","квартира"],["die Freiheit","свобода"],["die Möglichkeit","возможность"],["die Freundschaft","дружба"]))}
+ ${tile("die","-tät -ion -ie -ik","Тоже <b>die</b>. Чаще всего это слова, похожие на русские.",ws(["die Universität","университет"],["die Information","информация"],["die Familie","семья"],["die Musik","музыка"]))}
+ ${tile("das","-chen -lein","Уменьшительные, всегда <b>das</b>, даже про людей.",ws(["das Mädchen","девочка"],["das Brötchen","булочка"]))}
+ ${tile("der","-ling -ismus","Всегда <b>der</b>.",ws(["der Frühling","весна"],["der Tourismus","туризм"]))}</div>
+ ${part("Окончания, которые почти не подводят")}<div class="rgs">
+ ${tile("die","-e","Обычно <b>die</b>: в наших темах так у "+E1+" слов из "+E2+". Не подходит к мужчинам и ещё к нескольким частым словам.",ws(["die Katze","кошка"],["die Straße","улица"])+`<p class="ex">Исключения:</p>`+ws("der Käse","der Kollege","das Auge","das Ende"))}
+ ${tile("das","-um -ment -nis","Обычно <b>das</b>.",ws(["das Museum","музей"],["das Medikament","лекарство"],["das Zeugnis","диплом, свидетельство"])+`<p class="ex">Исключения:</p>`+ws("der Moment","die Erlaubnis"))}
+ ${tile("der","-er","Кто-то или что-то, что делает действие, это <b>der</b>. В остальных словах на -er бывает любой род.",ws(["der Lehrer","учитель"],["der Computer","компьютер"])+`<p class="ex">Другой род:</p>`+ws("das Fenster","die Butter"))}</div>
+ ${part("Подсказка по смыслу")}<div class="rgs">
+ ${tile("der","Tage, Monate, Wetter","Дни недели, месяцы, времена года и почти все осадки: <b>der</b>.",ws(["der Montag","понедельник"],["der Sommer","лето"],["der Regen","дождь"],["der Schnee","снег"]))}
+ ${tile("die","-in","Женщины по профессии и национальности: <b>die</b>.",ws(["die Lehrerin","учительница"],["die Ärztin","врач"]))}
+ ${tile("das","essen → das Essen","Глагол, ставший существительным, всегда <b>das</b>.",ws(["das Essen","еда"],["das Vertrauen","доверие"]))}</div>
+ ${part("Составное слово")}<div class="card abt"><p>Артикль берут у последней части, она главная. <b>Das Haus</b> + <b>die Tür</b> = <b>die Haustür</b>, входная дверь. А <b>die Tür</b> + <b>der Schlüssel</b> = <b>der Türschlüssel</b>, ключ от двери.</p><p>Для остальных слов правила нет, их учат сразу с артиклем. На сайте у каждого рода свой цвет: <b class="g-der">der синий</b>, <b class="g-die">die красный</b>, <b class="g-das">das зелёный</b>. Цвет запоминается сам.</p></div>${play("art","Der, die, das на время и с подсказками")}`},
+"plural":{name:"Множественное число",sub:"пять способов и артикль",
+ title:"Множественное число в немецком: окончания и примеры | Umlautik",h1:"Множественное число в немецком",
+ desc:"Как образовать множественное число в немецком: пять способов с примерами и озвучкой. Окончания -e, -er, -en, -s, умлаут и слова без окончания, артикль die.",
+ html:()=>`<div class="card abt"><p>Артикль во множественном числе один на всех: <b class="g-die">die</b>. Der Hund, но <b>die Hunde</b>. Само слово меняется одним из пяти способов, и угадать его часто помогает род.</p></div>
+ ${part("Пять способов")}<div class="rgs">
+ ${tile("die","-n, -en","Почти все слова с <b>die</b>. После -in буква n удваивается: Lehrerin, Lehrerinnen.",ws(["die Katzen","кошки"],["die Wohnungen","квартиры"],["die Straßen","улицы"]))}
+ ${tile("der","-e, часто с умлаутом","Большинство слов с <b>der</b> и многие с <b>das</b>. Буквы a, o, u часто превращаются в ä, ö, ü.",ws(["die Hunde","собаки"],["die Stühle","стулья"],["die Jahre","годы"]))}
+ ${tile("das","-er","Короткие слова с <b>das</b> и несколько с <b>der</b>. Если в слове есть a, o или u, появляется умлаут.",ws(["die Kinder","дети"],["die Häuser","дома"],["die Bücher","книги"]))}
+ ${tile("der","без окончания","Слова с <b>der</b> и <b>das</b> на -er, -el, -en и все на -chen. Иногда меняется только гласная.",ws(["die Lehrer","учителя"],["die Fenster","окна"],["die Äpfel","яблоки"],["die Gärten","сады"]))}
+ ${tile("das","-s","Слова из других языков и слова на -a, -i, -o, -y.",ws(["die Autos","машины"],["die Hobbys","хобби"],["die Hotels","отели"]))}</div>
+ ${part("Что запомнить отдельно")}<div class="card abt"><ul><li>Некоторые слова меняют конец: das Museum, <b>die Museen</b>; das Konto, <b>die Konten</b>; die Firma, <b>die Firmen</b>.</li><li>Есть слова только во множественном числе: <b>die Eltern</b> (родители), <b>die Leute</b> (люди).</li><li>А эти обычно стоят в единственном: <b>das Obst</b> (фрукты), <b>die Milch</b> (молоко), <b>das Wetter</b> (погода).</li><li>После предлогов с Dativ добавляется ещё -n: <b>mit den Kindern</b>. Не нужно, если слово уже кончается на -n или -s.</li></ul></div>${play("plural","Один и много: выбери форму")}`},
+"dativ":{name:"Предлоги с Dativ",sub:"aus, bei, mit, nach, seit, von, zu",
+ title:"Предлоги с Dativ: aus, bei, mit, nach, seit, von, zu | Umlautik",h1:"Предлоги с Dativ в немецком",
+ desc:"Семь немецких предлогов, после которых всегда Dativ: aus, bei, mit, nach, seit, von, zu. Как меняется артикль, слияния beim, vom, zum, zur и примеры с озвучкой.",
+ html:()=>`<div class="card abt"><p>После <b>aus, bei, mit, nach, seit, von, zu</b> всегда стоит Dativ, какой бы ни был вопрос. Меняется артикль, а во множественном числе и само слово.</p></div>
+ ${part("Как меняется артикль")}<div class="rgs r4">
+ ${tile("der","der → dem","ein → einem",ws(["mit dem Bus","на автобусе"]))}
+ ${tile("die","die → der","eine → einer",ws(["mit der Katze","с кошкой"]))}
+ ${tile("das","das → dem","ein → einem",ws(["mit dem Auto","на машине"]))}
+ ${tile("pl","die → den + n","множественное число",ws(["mit den Kindern","с детьми"]))}</div>
+ ${part("Семь предлогов")}<div class="rgs">${CATALOG.find(p=>p.id==="seed-dativ").cards.map(c=>{const l=c[3].split("\n"),ex=l.filter(x=>/[.?!]$/.test(x)&&!/[а-яё]/i.test(x));return`<section class="rg"><h3 lang="de">${c[1]}</h3><p>${esc(c[2])}</p>${ws(...ex)}</section>`}).join("")}</div>
+ ${part("Слияния")}<div class="card abt"><ul><li>bei + dem = <b>beim</b>: beim Arzt, у врача</li><li>von + dem = <b>vom</b>: vom Bahnhof, с вокзала</li><li>zu + dem = <b>zum</b>, zu + der = <b>zur</b>: zum Arzt, zur Arbeit</li></ul></div>
+ ${part("Где чаще всего ошибаются")}<div class="card abt"><ul><li><b>nach</b> или <b>zu</b>? В город или страну без артикля: nach Berlin. К человеку, на работу, в учреждение: zum Arzt, zur Arbeit.</li><li><b>nach Hause</b> значит «домой», а <b>zu Hause</b> значит «дома».</li><li><b>aus</b> или <b>von</b>? Изнутри и откуда родом: aus dem Haus, aus Deutschland. От человека или места: von meiner Mutter, vom Bahnhof.</li><li>Предлоги <b>in, an, auf</b> и ещё шесть требуют Dativ только на вопрос «где?». На вопрос «куда?» после них стоит Akkusativ.</li></ul></div>${play("cloze","Вставь пропущенное слово")}
+ <p class="tlinks"><a href="/catalog/dativ" data-a="pack" data-id="seed-dativ">Выучить предлоги карточками</a><a href="/catalog/dativ-ex" data-a="pack" data-id="seed-dativ-ex">Примеры предложений</a></p>`}};
+const ruleCards=(skip="")=>`<div class="rlist">${Object.entries(RULES).filter(([k])=>k!==skip).map(([k,r])=>`<a class="rc rc-${k}" href="/rules/${k}" data-a="rule" data-v="${k}"><b>${r.name}</b><span>${r.sub}</span></a>`).join("")}</div>`;
 
 // {title, desc, h1, crumbs, pack, level} или null: такой страницы нет в поиске
 export function metaOf(path){const m=(title,desc,h1,o={})=>({title,desc,h1,path,...o});
  if(path==="/")return m("Немецкие слова с переводом и озвучкой: учить онлайн | Umlautik",`Учи немецкие слова бесплатно: ${num(CATALOG.length,"тема","темы","тем")} A1, A2 и B1 с переводом, артиклями, примерами и озвучкой. Игры на der, die, das и повторение по расписанию.`,"Немецкие слова с переводом и озвучкой");
  if(path==="/games")return m("Игры на немецкие слова и артикли der, die, das | Umlautik","Бесплатные игры для изучения немецкого: угадай артикль der, die, das, множественное число, слова на слух, собери слово и фразу, подбор пар на время.","Игры для изучения немецких слов");
  if(path==="/catalog")return m("Немецкие слова по темам с переводом: A1, A2, B1 | Umlautik",`${words(ALL)} по темам: еда, дом, семья, город, работа, путешествия. Перевод на русский, артикль, множественное число, пример и озвучка.`,"Немецкие слова по темам",{crumbs:[["/catalog","Темы"]]});
+ if(path==="/level")return m("Тест на уровень немецкого по словам: A1, A2, B1 | Umlautik","Бесплатный тест на словарный запас немецкого: до 18 слов, пара минут. Покажет примерный уровень A1, A2 или B1 и подскажет, какие темы учить дальше.","Тест на уровень немецкого",{crumbs:[[path,"Тест на уровень"]]});
+ if(path==="/rules")return m("Правила немецкого простыми словами: артикли, Dativ | Umlautik","Коротко и с примерами: как определить der, die, das, как образовать множественное число и какие предлоги требуют Dativ. Каждое слово можно послушать.","Правила немецкого",{crumbs:[[path,"Правила"]]});
+ const r=path.match(/^\/rules\/([a-z-]+)$/)?.[1];if(r)return Object.hasOwn(RULES,r)?m(RULES[r].title,RULES[r].desc,RULES[r].h1,{rule:r,crumbs:[["/rules","Правила"],[path,RULES[r].name]]}):null;
  if(path==="/developer")return m("О разработчике: Леван Лазаров, дизайнер и фулстак | Umlautik","Umlautik сделал Леван Лазаров, дизайнер и фулстак-разработчик из Тбилиси. Чем занимается, другие проекты и контакты: сайт lazarov.ru, Телеграм, почта.","О разработчике",{crumbs:[[path,"О разработчике"]]});
  if(path==="/privacy")return m("Политика конфиденциальности | Umlautik","Какие данные хранит Umlautik, зачем нужны куки и Яндекс Метрика, как отказаться от статистики и удалить аккаунт.","Политика конфиденциальности",{crumbs:[[path,"Конфиденциальность"]]});
  const s=path.match(/^\/catalog\/([a-z0-9-]+)$/)?.[1];if(!s)return null;
  const l=s.toUpperCase();if(Object.hasOwn(LEVELS,l)){const ps=of(l);return m(`Немецкие слова ${l} по темам с переводом | Umlautik`,`Немецкие слова уровня ${l}: ${num(ps.length,"тема","темы","тем")}, ${words(total(ps))} с переводом, артиклями, примерами предложений и озвучкой. Учи карточками и играми бесплатно.`,`Немецкие слова уровня ${l}`,{level:l,crumbs:[["/catalog","Темы"],[path,l]]})}
  const p=packBy(s);if(!p||HIDE.includes(p.id))return null;const h=nameOf(p);
  return m(`${h}: ${words(p.cards.length)} с переводом (${p.level}) | Umlautik`,`${h}: ${some(p.cards)} и другие. Уровень ${p.level}, с примерами и озвучкой.`,h,{pack:p,level:p.level,crumbs:[["/catalog","Темы"],["/catalog/"+p.level.toLowerCase(),p.level],[path,p.title]]})}
-export const INDEX=["/","/games","/catalog",...Object.keys(LEVELS).map(l=>"/catalog/"+l.toLowerCase()),...CATALOG.filter(p=>!HIDE.includes(p.id)).map(packUrl),...Object.keys(OWN)];
+export const INDEX=["/","/games","/catalog",...Object.keys(LEVELS).map(l=>"/catalog/"+l.toLowerCase()),...CATALOG.filter(p=>!HIDE.includes(p.id)).map(packUrl),"/level","/rules",...Object.keys(RULES).map(r=>"/rules/"+r),...Object.keys(OWN)];
 
 const links=ps=>`<p class="tlinks">${ps.map(p=>`<a href="${packUrl(p)}" data-a="pack" data-id="${p.id}">${esc(p.title)}</a>`).join("")}</p>`;
 const lvl=(l,t)=>`<a href="/catalog/${l.toLowerCase()}" data-a="cat" data-v="${l}">${t}</a>`;
 const why=(q,a)=>`<details class="why"><summary>${q}</summary><p>${a}</p></details>`;
 // текст внизу страницы, виден всем
 export function about(path){const m=metaOf(path);if(!m)return"";if(OWN[path])return OWN[path]();
+ if(m.rule)return RULES[m.rule].html().replace(/([\s>])(-[a-zäöü]+)(?=[\s,.:;<])/g,'$1<span class="nw">$2</span>')+part("Другие правила")+ruleCards(m.rule);
+ if(path==="/rules")return ruleCards()+`<div class="card abt"><p>Правил в немецком много, но для первых слов хватит трёх: какой артикль, как сказать «много» и что меняется после предлога. В каждом разделе есть примеры с озвучкой и игра, чтобы закрепить.</p></div>`;
+ if(path==="/level")return`<div class="card abt"><p>Тест показывает слово и пять ответов: четыре перевода и «Не знаю». Сначала идут шесть слов уровня A1. Узнал хотя бы четыре, тест перейдёт к A2, потом к B1. Слова каждый раз новые.</p><p>Проверяется только словарный запас. Грамматику, речь и понимание на слух он не измеряет, поэтому уровень примерный. Для официального сертификата нужен экзамен.</p></div>`;
  if(path==="/")return`<div class="sec"><h2>Как это работает</h2></div><div class="how">
   <section class="h-num"><h3>${words(ALL)} по темам</h3><p>У каждого перевод, пример и озвучка, у существительных артикль и множественное число.</p><div class="hl">${Object.keys(LEVELS).map(l=>lvl(l,"Слова "+l)).join("")}</div></section>
-  <section class="h-art"><h3>Артикль видно по цвету</h3><p>Запоминаешь слово сразу с его родом.</p><div class="hc" lang="de"><span class="c-der"><b>der</b>Hund</span><span class="c-die"><b>die</b>Katze</span><span class="c-das"><b>das</b>Haus</span></div></section>
+  <section class="h-art"><h3>Артикль видно по цвету</h3><p>Запоминаешь слово сразу с его родом.</p><div class="hc" lang="de"><span class="c-der"><b>der</b>Hund</span><span class="c-die"><b>die</b>Katze</span><span class="c-das"><b>das</b>Haus</span></div><div class="hl"><a href="/rules/der-die-das" data-a="rule" data-v="der-die-das">Как угадать артикль</a></div></section>
   <section class="h-rep"><h3>Повторение в нужный день</h3><p>Ответил верно, слово вернётся позже. Ошибся, вернётся сразу.</p><ol class="hd" aria-label="Через сколько дней вернётся слово">${[1,3,7,14,30,60].map((d,i)=>`<li style="--n:${i}"><b>${d}</b></li>`).join("")}</ol><small>дней до следующего повторения</small></section>
   <section class="h-game"><h3>Восемь игр вместо зубрёжки</h3><p>Артикли, слова на слух, сборка слов и фраз, гонка на 60 секунд.</p><div class="hl"><a href="/games" data-a="tab" data-to="games">Посмотреть игры</a></div><img src="/img/games/flash.webp" alt="" width="720" height="540" loading="lazy"></section></div>
   <div class="sec"><h2>Вопросы и ответы</h2></div><div class="whys faq">${FAQ.map(x=>why(...x)).join("")}</div>`;
@@ -84,7 +146,7 @@ export function serverHtml(path){const m=metaOf(path);if(!m)return"";
  const list=ps=>`<ul>${ps.map(p=>`<li><a href="${packUrl(p)}">${esc(p.title)}</a>: ${words(p.cards.length)}, ${p.cards.slice(0,3).map(c=>esc(c[1])).join(", ")}</li>`).join("")}</ul>`;
  const body=m.pack?`<p>Уровень ${m.level}, ${words(m.pack.cards.length)} с переводом, примерами и озвучкой.</p><dl>${m.pack.cards.map(c=>`<dt lang="de">${esc(c[1])}</dt><dd>${esc(c[2])}${c[3]?`<br>${esc(c[3]).replace(/^Plural: /m,"мн. ч. ").replace(/\n/g,"<br>")}`:""}</dd>`).join("")}</dl>`
   :path.startsWith("/catalog")?(m.level?[m.level]:Object.keys(LEVELS)).map(l=>`<h2>Уровень ${l}: ${LEVELS[l]}</h2>${list(of(l))}`).join(""):"";
- return`<header><a href="/">Umlautik</a> <nav><a href="/catalog">Темы</a> <a href="/games">Игры</a></nav></header><main>${OWN[path]?"":`<h1>${esc(m.h1)}</h1>`}${body}${about(path)}</main><footer><a href="/developer">О разработчике</a> <a href="/privacy">Политика конфиденциальности</a></footer>`}
+ return`<header><a href="/">Umlautik</a> <nav><a href="/catalog">Темы</a> <a href="/games">Игры</a> <a href="/rules">Правила</a> <a href="/level">Тест на уровень</a></nav></header><main>${OWN[path]?"":`<h1>${esc(m.h1)}</h1>`}${body}${about(path)}</main><footer><a href="/developer">О разработчике</a> <a href="/privacy">Политика конфиденциальности</a></footer>`}
 
 export function ldOf(path){const m=metaOf(path);if(!m)return null;const u=SITE+path,org={"@id":SITE+"/#author"};
  const who={"@type":"Person",...org,name:"Леван Лазаров",url:"https://lazarov.ru/"},g=[{"@type":path==="/developer"?"ProfilePage":"WebPage","@id":u+"#page",url:u,name:m.h1,description:m.desc,inLanguage:"ru",isPartOf:{"@id":SITE+"/#website"}}];

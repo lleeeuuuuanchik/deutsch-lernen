@@ -8,6 +8,7 @@ export default defineEventHandler(async (e) => {
   if (!await checkPass(String(b.old ?? '').slice(0, 200), db.prepare('select pass from users where id=?').get(id).pass)) fail(403, 'oldpass')
   db.prepare('update users set pass=? where id=?').run(await hashPass(b.fresh), id)
   db.prepare('delete from sessions where user_id=?').run(id)
+  db.prepare('delete from links where user_id=?').run(id)
   openSession(e, id)
   return {}
 })

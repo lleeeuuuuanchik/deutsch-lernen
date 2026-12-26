@@ -2,7 +2,7 @@ import { CATALOG, INDEX, packUrl } from './app/game/pages.js'
 import { SCREENS } from './app/game/paths.js'
 
 // Яндекс.Метрика. Только по https (свой компьютер и проверки в статистику не попадают) и пока человек её не отключил: ключ пишет setCook() из main.js
-const METRIKA = `window.metrika=function(){if(location.protocol!=='https:'||window.ym)return;(function(m,e,t,r,i,k,a){
+const METRIKA = `window.metrika=function(){if(location.protocol!=='https:'||window.ym||location.pathname==='/reset')return;(function(m,e,t,r,i,k,a){
 m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
 m[i].l=1*new Date();
 for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}

@@ -24,9 +24,14 @@ function enter(u){const b=base();
   if(b&&b.uid!==u.id){localStorage.setItem(OLD,JSON.stringify(app.get()));localStorage.removeItem(BASE);app.set(null)}
   cloud.me=u;localStorage.setItem(AUTH,JSON.stringify(u));app.changed(true);return sync()}
 
-const ERR={wrong:"Неверный логин или пароль",oldpass:"Нынешний пароль неверный",taken:"Такой логин уже занят",short:"Пароль слишком короткий: нужно хотя бы 8 символов",closed:"Регистрация закрыта",bad:"Логин: от 3 символов, буквы, цифры, точка, дефис"};
+const ERR={wrong:"Неверный логин или пароль",oldpass:"Нынешний пароль неверный",taken:"Такой логин уже занят",short:"Пароль слишком короткий: нужно хотя бы 8 символов",closed:"Регистрация закрыта",email:"Проверь адрес почты",send:"Письмо не ушло, попробуй позже",nomail:"Почта пока не подключена",old:"Ссылка уже не работает. Запроси новую",bad:"Логин: от 3 символов, буквы, цифры, точка, дефис"};
 // вернёт текст ошибки или ""
 export const login=(login,password,fresh)=>said(async()=>{enter(await api("login",{method:"POST",body:{login,password,fresh}}))});
+export const resetPass=(token,fresh)=>said(async()=>{enter(await api("reset",{method:"POST",body:{kind:"pass",token,fresh}}))});
+export const confirmMail=token=>said(()=>api("reset",{method:"POST",body:{kind:"mail",token}}));
+export const setMail=(email,password)=>said(()=>api("mail",{method:"POST",body:{email,password}}));
+// аккаунт удалён на сервере: стираем и здесь, иначе слова тут же вернулись бы при новом входе
+export const dropAccount=password=>said(async()=>{await api("account",{method:"DELETE",body:{password}});clearTimeout(timer);cloud.me=null;localStorage.removeItem(BASE);localStorage.removeItem(AUTH);app.set(null)});
 export const changePass=(old,fresh)=>said(()=>api("password",{method:"POST",body:{old,fresh}}));
 async function said(f){try{await f();return""}
   catch(e){console.warn("cloud",e.message);return ERR[e.code]||(e.status===429?"Слишком много попыток, подожди 10 минут":e.status?"Сервер не ответил как надо, попробуй позже":"Нет связи. Проверь интернет")}}
