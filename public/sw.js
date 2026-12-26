@@ -1,6 +1,6 @@
 // Работа без интернета и уведомления. Регистрируется из app/game/phone.js только в собранном сайте.
 // ponytail: файлы прошлых сборок остаются в хранилище (около 0,5 МБ за выкладку), при нужде поменяй номер в APP
-const APP = 'wz-app-3', VOICE = 'wz-voice-1'
+const APP = 'wz-app-4', VOICE = 'wz-voice-1'
 const put = async (box, req, res) => { if (res.status === 200 && !res.redirected) await (await caches.open(box)).put(req, res.clone()); return res }
 
 self.addEventListener('install', e => e.waitUntil(caches.open(APP).then(c => c.add(new Request('/', { cache: 'reload' }))).then(() => self.skipWaiting())))
