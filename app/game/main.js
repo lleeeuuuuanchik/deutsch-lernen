@@ -1,0 +1,653 @@
+import {SEED} from "./words.js";
+import {parseWords,umlaut,SEPS} from "./import.js";
+import {speak,voice,canSay,hasClip,getVoice,dropVoice,onVoice,VOICE_MB} from "./voice.js";
+import {cloud,start,touch,login,logout} from "./cloud.js";
+const NOTES={};for(const s of SEED)for(const c of s.cards)if(c[3])NOTES[c[0]]=c[3];
+// пояснение: своё у карточки или из words.js
+const raw=c=>c.n??NOTES[c.id]??"";
+const pluralOf=c=>raw(c).match(/^Plural: (die \S+)/m)?.[1]||"";
+// в списке слов только главное: без Genitiv
+const note=(c,short)=>{const l=raw(c).split("\n").filter(x=>x&&!(short&&/^Genitiv/.test(x))).sort((a,b)=>/^Plural/.test(b)-/^Plural/.test(a));
+  return l.length?`<small class="nt">${l.map(x=>/^Plural: /.test(x)?`<span class="pl">мн. ч. <b>${esc(x.slice(8))}</b></span>`:`<span>${esc(x)}</span>`).join("")}</small>`:""};
+
+const KEY="wortschatz-v2";
+const fresh=()=>({sets:[],seen:{},prefs:{dir:"td",shuffle:true,starred:false},best:{},last:null});
+let DB=fresh();
+try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&Array.isArray(s.sets))DB={...DB,...s,prefs:{...DB.prefs,...(s.prefs||{})}}}catch(e){}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}};
+const save=()=>{DB.upd=Date.now();store();touch()};
+// новые слова из SEED добавляются, удалённые тобой не возвращаются
+const seed=()=>{for(const s of SEED){let set=DB.sets.find(x=>x.id===s.id);
+  if(!set&&!DB.seen["set:"+s.id]){set={id:s.id,title:s.title,cards:[],at:Date.now()};DB.sets.unshift(set)}
+  DB.seen["set:"+s.id]=1;if(!set)continue;
+  for(const [id,t,d] of s.cards){if(DB.seen[id])continue;DB.seen[id]=1;if(!set.cards.some(c=>c.id===id))set.cards.push({id,t,d,lv:0,st:false})}}};
+seed();if(!DB.sets.length)DB.sets=[];
+
+const $=s=>document.querySelector(s), app=$("#app");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// слово с артиклем: род виден по цвету
+const dw=t=>{const m=t.match(/^(der|die|das) (.+)$/);return m?`<span class="g-${m[1]}">${m[1]}</span> ${esc(m[2])}`:esc(t)};
+const qh=c=>DB.prefs.dir==="td"?dw(c.t):esc(c.d),ah=c=>DB.prefs.dir==="td"?esc(c.d):dw(c.t);
+const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const norm=s=>String(s).toLowerCase().replace(/ß/g,"ss").replace(/ё/g,"е").replace(/[.,!?;:()"«»]/g," ").replace(/\s+/g," ").trim();
+const plural=(n,a,b,c)=>{const m=n%10,h=n%100;return n+" "+(m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c)};
+const words=n=>plural(n,"слово","слова","слов");
+const setOf=id=>VIRT[id]?VIRT[id]():DB.sets.find(s=>s.id===id);
+const Q=c=>DB.prefs.dir==="td"?c.t:c.d, A=c=>DB.prefs.dir==="td"?c.d:c.t;
+const counts=s=>{const k=s.cards.filter(c=>c.lv===2).length,l=s.cards.filter(c=>c.lv===1).length;return{k,l,n:s.cards.length-k-l,all:s.cards.length}};
+const bar3=s=>{const c=counts(s),t=c.all||1;return`<div class="bar3" aria-label="Выучено ${c.k}, изучаю ${c.l}"><i class="k" style="width:${c.k/t*100}%"></i><i class="l" style="width:${c.l/t*100}%"></i></div>`};
+function toast(m){document.querySelectorAll(".toast").forEach(x=>x.remove());const t=document.createElement("div");t.className="toast";t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),1800)}
+const isRight=(given,ans)=>{const g=norm(given);if(!g)return false;const bare=x=>x.replace(/^(der|die|das|den|dem|ein|eine) /,"");
+  return ans.split(/[,;/]/).map(norm).filter(Boolean).concat(norm(ans)).some(a=>a===g||bare(a)===bare(g))};
+
+const I={user:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg>',sun:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1"/></svg>',moon:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',imp:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></svg>',play:'<svg width="26" height="26" viewBox="1.2 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',back:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+x:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+ok:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+say:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
+mute:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
+star:'<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8L3.5 9.7l5.9-.8z"/></svg>',
+starO:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8L3.5 9.7l5.9-.8z"/></svg>',
+edit:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+trash:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+gear:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h8M18 8h2M4 16h2M12 16h8"/><circle cx="15" cy="8" r="3"/><circle cx="9" cy="16" r="3"/></svg>',
+undo:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>',
+mix:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>',
+swap:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>',
+cards:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6" width="14" height="14" rx="3"/><path d="M7 3h11a3 3 0 0 1 3 3v11"/></svg>',
+learn:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0-3.5 10.9V17h7v-3.1A6 6 0 0 0 12 3zM9.5 21h5"/></svg>',
+test:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>',
+match:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/><path d="M13 7h4a2 2 0 0 1 2 2v2M11 17H7a2 2 0 0 1-2-2v-2"/></svg>',
+write:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M6 16l9.5-9.5 3 3L9 19H6z"/></svg>',
+art:'<b>der</b>',abc:'<b>abc</b>',
+phr:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5"/></svg>',
+bolt:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>',
+plus:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'};
+
+let V={v:"home"};
+function go(v,o={}){V={v,...o};render();window.scrollTo(0,0)}
+const top=(title,back="home")=>`<div class="sbar"><button class="ib" data-a="nav" data-to="${back}" aria-label="Назад">${I.back}</button><h2>${title}</h2>`;
+
+// ===== Интервальные повторения: чем лучше помнишь слово, тем позже оно вернётся =====
+const GAP=[0,1,3,7,14,30,60];
+const day=()=>{const d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)};
+const box=c=>c.bx??(c.lv===2?2:0);
+const isNew=c=>c.lv===0&&c.bx==null;
+const isDue=c=>!isNew(c)&&(c.due??0)<=day();
+const REP=["lv","bx","due","er"];
+const twins=c=>{for(const s of DB.sets)for(const x of s.cards)if(x!==c&&x.t===c.t)for(const k of REP)if(c[k]!==undefined)x[k]=c[k];else delete x[k]};
+function rep(c,ok){const t=day();
+  if(ok){if((c.due??0)<=t){c.bx=Math.min(GAP.length-1,box(c)+1);c.due=t+GAP[c.bx]}c.lv=Math.max(c.lv,c.bx>=2?2:1);if(c.bx>=3)c.er=0}
+  else{c.bx=box(c)>3?1:0;c.due=t;c.lv=1;c.er=(c.er||0)+1}
+  DB.log=DB.log||{};DB.log[t]=(DB.log[t]||0)+1;for(const k of Object.keys(DB.log))if(+k<t-60)delete DB.log[k];twins(c)}
+const allCards=()=>{const m=new Map();for(const s of DB.sets)for(const c of s.cards){const o=m.get(c.t);if(!o||c.lv>o.lv)m.set(c.t,c)}return[...m.values()]};
+const hardCards=()=>allCards().filter(c=>(c.er||0)>=2);
+const VIRT={all:()=>({id:"all",title:"Все слова",cards:allCards()}),hard:()=>({id:"hard",title:"Трудные слова",cards:hardCards()})};
+const streak=()=>{const l=DB.log||{};let d=day(),n=0;if(!l[d])d--;while(l[d]){n++;d--}return n};
+// сначала то, что пора повторить, потом слабые, новые и крепкие
+const ranked=cs=>shuffle(cs).sort((a,b)=>rank(a)-rank(b)),rank=c=>isDue(c)?box(c):isNew(c)?10:20+box(c);
+const cap=(id,cs,n)=>VIRT[id]?ranked(cs).slice(0,n):cs;
+const inDays=n=>n<=0?"сегодня":n===1?"завтра":"через "+plural(n,"день","дня","дней");
+
+// ================= ТРЕНИРОВКА И ИГРЫ =================
+const ART=/^(der|die|das) (\S+)$/;
+const bareOf=c=>{const m=c.t.match(ART);return m?m[2]:c.t};
+const isNoun=c=>ART.test(c.t)&&!/Только множественное/.test(NOTES[c.id]||"");
+const isPhrase=c=>c.t.trim().split(/\s+/).length>=4&&/[.?!]$/.test(c.t);
+const canLetters=c=>{const b=bareOf(c);return !/\s/.test(b)&&b.length>1&&b.length<=14};
+const parts=c=>c.d.split(/[,;/]/).map(norm).filter(Boolean);
+const near=(a,b)=>{const p=parts(b);return parts(a).some(x=>p.includes(x))};
+// примеры из пояснений, где слово стоит в той же форме, что на карточке
+const clozeOf=c=>isPhrase(c)?[]:raw(c).split("\n").filter(l=>/[.?!]$/.test(l)&&!/[а-яё]/i.test(l)).map(l=>{const w=bareOf(c),i=(" "+l).search(new RegExp("\\s"+w.replace(/[^\wäöüß ]/gi,"\\$&")+"(?=[\\s.,?!])"));return i<0?null:[l.slice(0,i),l.slice(i+w.length)]}).filter(Boolean);
+// похожие, но неверные формы множественного числа
+const pluralOpts=c=>{const ok=pluralOf(c).slice(4),b=bareOf(c),u=umlaut(b),e=b.endsWith("e")?["","n","s","r"]:["","e","en","er","s"];
+  return shuffle([ok,...shuffle([...new Set([...e.map(x=>b+x),...e.map(x=>u+x)])].filter(x=>x!==ok)).slice(0,3)])};
+// род по окончанию: только надёжные правила (доля совпадений по словарю 91–100%), «-e» слабее
+const ENDS=[[/ung$/,"die","-ung"],[/heit$/,"die","-heit"],[/keit$/,"die","-keit"],[/schaft$/,"die","-schaft"],[/tät$/,"die","-tät"],[/ion$/,"die","-ion"],[/chen$/,"das","-chen"],[/lein$/,"das","-lein"],[/ment$/,"das","-ment"],[/um$/,"das","-um"],[/ling$/,"der","-ling"],[/ismus$/,"der","-ismus"],[/e$/,"die","-e"]];
+const ruleOf=c=>{const m=c.t.match(ART);if(!m||m[2].length<5||!isNoun(c))return"";const x=ENDS.find(x=>x[0].test(m[2]));if(!x)return"";
+  return x[1]===m[1]?`Подсказка: слова на ${x[2]} ${x[2]==="-e"?"чаще":"почти всегда"} ${dw(x[1]+" …")}`:`Исключение: слова на ${x[2]} обычно ${dw(x[1]+" …")}`};
+const noRep=t=>t==="art"||t==="plural"; // проверяют форму, а не перевод: на сроки повторения не влияют
+const GAMES={
+ cloze:{n:"Вставь слово",s:"в живое предложение",ic:"write",ok:cs=>cs.filter(c=>clozeOf(c).length),min:1,q:10},
+ plural:{n:"Один и много",s:"множественное число",ic:"cards",ok:cs=>cs.filter(pluralOf),min:1,q:12},
+ art:{n:"Der, die, das",s:"угадай артикль",ic:"art",ok:cs=>cs.filter(isNoun),min:3,q:15},
+ hear:{n:"На слух",s:"услышь и пойми",ic:"say",ok:cs=>cs.filter(c=>!isPhrase(c)&&canSay(c.t)),min:4,q:12},
+ build:{n:"Собери слово",s:"из букв",ic:"abc",ok:cs=>cs.filter(canLetters),min:2,q:10},
+ phrase:{n:"Собери фразу",s:"порядок слов",ic:"phr",ok:cs=>cs.filter(isPhrase),min:1,q:8},
+ flash:{n:"Молния",s:"60 секунд",ic:"bolt",ok:cs=>cs.filter(c=>!isPhrase(c)),min:6,q:0}};
+const tile1=(k,n,sub,ic,attr,mini)=>mini?`<button class="mode" ${attr}><i>${I[ic]}</i>${n}</button>`:`<button class="game g-${k}" ${attr}><img src="/img/games/${k}.webp" alt="" width="720" height="540"><span class="gl"><b>${n}</b><small>${sub}</small></span></button>`;
+const gameBtns=(cs,id,from,mini)=>Object.entries(GAMES).map(([k,g])=>{const b=DB.best["flash:"+id];return tile1(k,g.n,k==="flash"&&b?`рекорд ${b}`:g.s,g.ic,`data-a="game" data-g="${k}" data-id="${id}" data-from="${from}" ${g.ok(cs).length<g.min?"disabled":""}`,mini)}).join("")
+ +tile1("match","Подбор",DB.best[id]?`рекорд ${fmt(DB.best[id])}`:"найди пары","match",`data-a="mode" data-m="match" data-id="${id}" ${cs.length>1?"":"disabled"}`,mini);
+const exOf=c=>{const b=box(c);if(isPhrase(c))return b<1?"mc":"phrase";if(b<1)return"mc";if(b<3&&clozeOf(c).length&&Math.random()<.5)return"cloze";if(b===2&&canSay(c.t))return"hear";if(b<3&&canLetters(c))return"build";return"type"};
+const trainPlan=cs=>{const due=ranked(cs.filter(isDue)),nw=cs.filter(isNew);
+  const d=due.slice(0,10),n=shuffle(nw).slice(0,Math.min(5,14-d.length));
+  return d.length+n.length?{d,n}:{d:cs.slice().sort((a,b)=>(a.due||0)-(b.due||0)).slice(0,10),n:[],extra:true}};
+function startRun(id,kind,from){const s=setOf(id);if(!s||!s.cards.length)return;let q;
+  if(kind==="train"){const p=trainPlan(s.cards),n=p.n.map(c=>({id:c.id,t:"new"}));q=[];const d=p.d.map(c=>({id:c.id,t:exOf(c)}));
+    // новые слова вперемешку с повторением
+    while(d.length||n.length){if(d.length)q.push(d.shift());if(d.length)q.push(d.shift());if(n.length)q.push(n.shift())}}
+  else q=ranked(GAMES[kind].ok(s.cards)).slice(0,GAMES[kind].q).map(c=>({id:c.id,t:kind}));
+  if(!q.length)return toast("Для этой игры пока мало слов");
+  if(kind!=="art")q=q.map(x=>x);
+  V={v:"run",id,kind,from:from||"set",q,total:q.length,bad:{},fin:[],ans:null,row:0,got:0};NEWS=[];prep();render();window.scrollTo(0,0);hearNow()}
+const cardBy=id=>{for(const s of DB.sets)for(const c of s.cards)if(c.id===id)return c};
+function others(c,n){const noun=ART.test(c.t),ph=isPhrase(c),out=[];
+  for(const x of shuffle(allCards()).sort((a,b)=>(ART.test(b.t)===noun&&isPhrase(b)===ph)-(ART.test(a.t)===noun&&isPhrase(a)===ph)))
+    if(x.t!==c.t&&!near(x,c)&&!out.some(o=>near(o,x))){out.push(x);if(out.length===n)break}return out}
+function prep(){while(V.q.length&&!cardBy(V.q[0].id)){V.q.shift();V.total--}
+  const e=V.q[0];V.ans=null;V.hint=0;if(!e)return;const c=cardBy(e.id);
+  if(["mc","hear","cloze"].includes(e.t)){let o=others(c,3);
+    // в предложении отвлекающие слова берём из того же набора: предлог среди предлогов
+    if(e.t==="cloze"){V.sent=shuffle(clozeOf(c))[0];const s=DB.sets.find(s=>s.cards.includes(c)),n=ART.test(c.t);o=shuffle((s?.cards||[]).filter(x=>x.t!==c.t&&!isPhrase(x)&&ART.test(x.t)===n&&bareOf(x)!==bareOf(c)&&!near(x,c))).concat(o).filter((x,i,a)=>a.findIndex(y=>y.t===x.t)===i).slice(0,3)}
+    V.opts=shuffle([c,...o]).map(x=>x.id)}
+  if(e.t==="plural")V.opts=pluralOpts(c);
+  if(e.t==="build"){const l=[...bareOf(c).toLowerCase()];let m=shuffle(l);if(m.join("")===l.join(""))m=m.reverse();V.tl=m;V.use=[];V.art=null}
+  if(e.t==="phrase"){V.tl=shuffle(c.t.trim().replace(/[.?!]$/,"").split(/\s+/));V.use=[]}}
+const hearNow=()=>{const e=V.v==="run"&&V.q[0];if(e&&(e.t==="hear"||e.t==="new")&&!V.ans){const c=cardBy(e.id);speak(c.t)}};
+function answerRun(ok,info={}){const e=V.q[0],c=cardBy(e.id),due=isDue(c),nw=isNew(c),again=V.bad[e.id];V.ans={ok,...info};
+  if(ok)V.row++;else V.row=0;DB.st.combo=Math.max(DB.st.combo,V.row);
+  // больше очков за трудное задание, серию и повторение вовремя; меньше за лишний повтор и подсказку
+  if(ok){let p=BASE[e.t]||5;if(!due&&!nw&&!e.next&&!noRep(e.t))p/=2;if(V.hint)p/=2;if(due&&!again&&!noRep(e.t))p+=5;p=again?2:p*mult(V.row);V.ans.pts=gain(p);V.got+=V.ans.pts}
+  const gs=(DB.gs=DB.gs||{})[e.t]=DB.gs[e.t]||[0,0];gs[1]++;if(!ok)gs[0]++;if(gs[1]>40){gs[0]/=2;gs[1]/=2}   // старые ошибки постепенно забываются
+  sfx(ok?"ok":"no");
+  if(!noRep(e.t)){if(!ok&&!V.bad[e.id])rep(c,false);const more=V.q.slice(1).some(x=>x.id===e.id)||e.next;if(ok&&!more)rep(c,true)}
+  if(!ok)V.bad[e.id]=1;save();if(e.t!=="hear"||!ok)speak(e.t==="plural"?pluralOf(c):e.t==="cloze"?V.sent.join(bareOf(c)):c.t);render();setTimeout(()=>$("#rnext")?.focus({preventScroll:true}),30)}
+function nextRun(){const e=V.q.shift(),put=(x,at)=>V.q.splice(Math.min(at,V.q.length),0,x),c=cardBy(e.id);
+  if(e.t==="new")put({id:e.id,t:"mc",next:1},2);
+  else if(!V.ans.ok)put({...e},3);
+  else if(e.next)put({id:e.id,t:isPhrase(c)?"phrase":canLetters(c)?"build":"type"},4);
+  else V.fin.push(e.id);
+  if(!V.q.length){dayPlan().done[V.kind]=1;const clean=!Object.keys(V.bad).length;DB.st.rounds++;if(clean&&V.total>=8)DB.st.perfect++;if(clean&&V.kind==="art"&&V.total>=15)DB.st.art++;if(clean&&V.total>=8)V.got+=gain(V.bonus=20);awards();save();sfx("up")}
+  prep();render();window.scrollTo(0,0);hearNow()}
+const lev=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const r=[i];for(let j=1;j<=b.length;j++)r[j]=Math.min(p[j]+1,r[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=r}return p[b.length]};
+const uml=s=>norm(s).replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue");
+function checkType(v,c){const g=uml(v),w=uml(c.t);if(g===w)return{ok:true};
+  const m=c.t.match(ART);if(m){const b=uml(m[2]),gb=g.replace(/^(der|die|das) /,"");
+    if(gb===b)return{ok:false,msg:"Слово верное, а артикль другой или пропущен."};
+    if(g.startsWith(m[1]+" ")&&b.length>=5&&lev(gb,b)===1)return{ok:true,msg:"Почти без ошибок, проверь одну букву."}}
+  else if(w.length>=5&&lev(g,w)===1)return{ok:true,msg:"Почти без ошибок, проверь одну букву."};
+  if(allCards().some(x=>x.t!==c.t&&uml(x.t)===g&&near(x,c)))return{alt:true};return{ok:false}}
+function runView(){const s=setOf(V.id),to=V.from,title=V.kind==="train"?"Тренировка":GAMES[V.kind].n;
+  if(!V.q.length){const bad=Object.keys(V.bad).map(cardBy).filter(Boolean),n=V.total,g=n-bad.length,p=n?Math.round(g/n*100):0;
+    const nx=!noRep(V.kind)?V.fin.map(cardBy).filter(Boolean).reduce((a,c)=>{const k=inDays((c.due??day())-day());a[k]=(a[k]||0)+1;return a},{}):{};
+    return`${top(title,to)}</div><div class="fin"><div class="sumc"><h1>${p===100?"Без единой ошибки":p>=70?"Отличный раунд":"Раунд пройден"}</h1><div class="sum">+${V.got}</div>
+    <p>С первого раза ${g} из ${n}${V.bonus?`, бонус +${V.bonus}`:""}</p></div>${newsHtml()}<div class="card">${xpBar()}</div>
+    ${Object.keys(nx).length?`<p class="muted small">Повторим: ${Object.entries(nx).map(([k,v])=>`${k} ${v}`).join(", ")}</p>`:""}
+    </div>
+    ${bad.length?`<div class="sec"><h2>Где ошибся</h2></div><div class="terms">${bad.map(termRow).join("")}</div>`:""}<div class="btns dock">${to==="home"&&nextStep()?`<button class="btn go big" data-a="game" data-g="${nextStep()}" data-id="all" data-from="home">Дальше: ${stepName(nextStep())}</button>`:`<button class="btn go big" data-a="game" data-g="${V.kind}" data-id="${V.id}" data-from="${to}">Ещё раунд</button>`}<button class="btn lst big" data-a="nav" data-to="${to}">Закончить</button></div>`}
+  const e=V.q[0],c=cardBy(e.id),a=V.ans,ru=esc(c.d),de=esc(c.t),left=new Set(V.q.map(x=>x.id)).size,done=V.total-left;
+  const say=`<button class="ib" data-a="say" data-t="${de}" aria-label="Произнести">${I.say}</button>`;
+  let h="";const big=(lab,x,extra="",lang="de",sub="")=>`<div class="qhead"><div class="lab">${lab}</div>${extra}${x?giant(x,88,lang):""}${sub}</div>`;
+  const opts=(lab=x=>esc(x.d))=>`<div class="opts">${V.opts.map((o,i)=>{const x=cardBy(o);if(!x)return"";const k=a?(o===c.id?"ok":a.pick===o?"no":""):"";return`<button class="opt ${k}" data-a="rmc" data-o="${o}" ${a?"disabled":""}><kbd>${i+1}</kbd>${lab(x)}</button>`}).join("")}</div>`;
+  if(e.t==="new")h=big("Новое слово",c.t,say,"de",`<p class="newru">${ru}</p>${note(c)}${ruleOf(c)?`<p class="rule">${ruleOf(c)}</p>`:""}`)+`<p class="say2">Скажи вслух 2–3 раза и представь его. Скоро спрошу</p><button class="btn go big" data-a="rnext" id="rnext">Запомнил</button>`;
+  if(e.t==="mc")h=big("Что это значит?",c.t,say)+opts();
+  if(e.t==="hear")h=big("Послушай и выбери перевод",a||V.hint?c.t:"",a||V.hint?say:"","de",a||V.hint?"":`<button class="btn hearb" data-a="say" data-t="${de}">${I.say}Послушать</button>`)+opts()+(a||V.hint?"":`<div class="tools one"><button data-a="rhint">Не слышно, показать слово</button></div>`);
+  if(e.t==="cloze"){const w=bareOf(c);h=big("Вставь слово в предложение","","","de",`<div class="gt long" lang="de">${esc(V.sent[0])}<span class="gap">${a?esc(w):"&nbsp;"}</span>${esc(V.sent[1])}</div><p class="newru muted">${ru}</p>`)+opts(x=>esc(bareOf(x)))}
+  if(e.t==="plural")h=big("Как будет много?",c.t,"","de",`<p class="newru muted">${ru}</p>`)+`<div class="opts">${V.opts.map((o,i)=>`<button class="opt ${a?("die "+o===pluralOf(c)?"ok":a.pick===o?"no":""):""}" data-a="rpl" data-o="${esc(o)}" ${a?"disabled":""}><kbd>${i+1}</kbd>die ${esc(o)}</button>`).join("")}</div>`;
+  if(e.t==="art")h=big("Какой артикль?",bareOf(c),"","de",`<p class="newru muted">${ru}</p>`)+`<div class="arts">${["der","die","das"].map((x,i)=>`<button class="opt a-${x} ${a?(c.t.startsWith(x+" ")?"ok":a.pick===x?"no":"dim"):""}" data-a="rart" data-o="${x}" ${a?"disabled":""}><kbd class="key">${i+1}</kbd>${x}</button>`).join("")}</div>`;
+  if(e.t==="build"||e.t==="phrase"){const ph=e.t==="phrase",noun=!ph&&ART.test(c.t),out=V.use.map(i=>V.tl[i]);
+    h=big(ph?"Собери фразу по-немецки":"Собери слово по-немецки",c.d,"","ru")
+    +(noun?`<div class="arts sm">${["der","die","das"].map(x=>`<button class="opt a-${x} ${V.art===x?"pick":""}" aria-pressed="${V.art===x}" data-a="rpa" data-o="${x}" ${a?"disabled":""}>${x}</button>`).join("")}</div>`:"")
+    +`<div class="slots ${ph?"ph":""}" aria-live="polite">${out.map((x,i)=>`<button data-a="rback" data-i="${i}" ${a?"disabled":""}>${esc(x)}</button>`).join("")||`<span class="muted">${ph?"Нажимай на слова по порядку":"Нажимай на буквы по порядку"}</span>`}</div>`
+    +(a?"":`<div class="tl ${ph?"ph":""}">${V.tl.map((x,i)=>`<button data-a="rput" data-i="${i}" ${V.use.includes(i)?"disabled":""}>${esc(x)}</button>`).join("")}</div>
+     <div class="tools"><button data-a="rclear" ${V.use.length?"":"disabled"}>${I.undo}Сбросить</button><button data-a="rskip">Не помню</button></div>`)}
+  if(e.t==="type"){const b=bareOf(c);h=big("Напиши по-немецки",c.d,"","ru")+(a?"":`<form class="answer" data-a-submit="rtype"><input class="inp" id="rin" lang="de" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${ART.test(c.t)?"С артиклем":"Ответ"}" aria-label="Ответ по-немецки"><button class="btn co">Ответить</button></form>
+    <div class="uml">${["ä","ö","ü","ß"].map(x=>`<button data-a="ruml" data-o="${x}">${x}</button>`).join("")}</div>${V.hint?`<p class="muted">Начинается на «${esc(b.slice(0,V.hint))}», букв: ${b.length}</p>`:""}
+    <div class="tools"><button data-a="rhint">Подсказка</button><button data-a="rskip">Не помню</button></div>`)}
+  const CH=["Верно","Супер","Точно","Красавчик","Есть"];
+  const more=a?note(c)+(e.t==="art"&&ruleOf(c)?`<p class="rule">${ruleOf(c)}</p>`:""):"";
+  const fb=a?`<div class="panel ${a.ok?"ok":"no"}" role="status"><div class="in"><h3><span class="pi">${a.ok?I.ok:I.x}</span>${a.ok?CH[(V.fin.length+V.row)%CH.length]:"Мимо"}${a.pts?`<span class="pts">+${a.pts}</span>`:""}</h3><p class="pw" lang="de">${dw(c.t)}</p><p>${ru}</p>${!a.ok&&a.given?`<p class="giv ${["mc","hear","cloze","plural"].includes(e.t)?"dup":""}">Твой ответ: «${esc(a.given)}»</p>`:""}${a.msg?`<p>${a.msg}</p>`:""}</div>${more?`<div class="nx">${more}</div>`:""}<button class="btn co big" data-a="rnext" id="rnext">Дальше</button></div>`:"";
+  const m=mult(V.row);
+  return`${top(title,to)}${m>1?`<span class="chip combo">×${String(m).replace(".",",")}</span>`:""}<span class="chip">+${V.got}</span></div><div class="pbar" role="progressbar" aria-label="Готово ${done} из ${V.total}" aria-valuenow="${done}" aria-valuemax="${V.total}"><i style="width:${Math.max(4,done/V.total*100)}%"></i></div><div class="qbox run ${a?"ans a-"+e.t:""} ${e.t==="type"&&!a?"top0":""}">${h}</div>${fb}`}
+function tryBuild(){const e=V.q[0],c=cardBy(e.id);if(V.use.length<V.tl.length)return render();
+  const got=V.use.map(i=>V.tl[i]);
+  if(e.t==="phrase"){const g=got.join(" "),w=c.t.trim().replace(/[.?!]$/,"");return answerRun(g===w,{given:g})}
+  const m=c.t.match(ART);if(m&&!V.art){render();return toast("Теперь выбери артикль")}
+  const b=got.join(""),wOk=b===bareOf(c).toLowerCase(),aOk=!m||V.art===m[1];
+  answerRun(wOk&&aOk,{given:(m?V.art+" ":"")+b,msg:wOk&&!aOk?"Слово верное, а артикль другой.":""})}
+
+// Молния: 60 секунд, верный перевод или нет
+function startFlash(id,from){const s=setOf(id);clearInterval(timer);V={v:"flash",id,from:from||"set",pool:shuffle(GAMES.flash.ok(s.cards)).map(c=>c.id),i:0,ok:0,no:0,bad:[],t1:Date.now()+60000};dealFlash();render();window.scrollTo(0,0);
+  tickFlash()}
+function tickFlash(){clearInterval(timer);timer=setInterval(()=>{if(V.v!=="flash"||V.end)return clearInterval(timer);const l=V.t1-Date.now();
+    if(l<=0){V.end=1;clearInterval(timer);const k="flash:"+V.id;V.rec=V.ok>(DB.best[k]||0);if(V.rec)DB.best[k]=V.ok;NEWS=[];DB.st.rounds++;V.got=gain(Math.max(0,V.ok-V.no)*3);awards();sfx("up");save();render()}else{const el=$("#clock");if(el)el.textContent=Math.ceil(l/1000)+" с"}},200)}
+function dealFlash(){const c=cardBy(V.pool[V.i%V.pool.length]);V.cur=c.id;V.show=Math.random()<.5?c.id:(others(c,1)[0]||c).id}
+function flashView(){const k="flash:"+V.id;
+  if(V.end){const bad=[...new Set(V.bad)].map(cardBy).filter(Boolean);return`${top("Молния",V.from)}</div><div class="fin"><div class="sumc"><h1>${V.rec?"Новый рекорд":"Время вышло"}</h1><div class="sum">+${V.got}</div><p>Верно ${V.ok}, ошибок ${V.no}, рекорд ${DB.best[k]||0}</p></div>${newsHtml()}<div class="card">${xpBar()}</div></div>
+    ${bad.length?`<div class="sec"><h2>Где ошибся</h2></div><div class="terms">${bad.map(termRow).join("")}</div>`:""}<div class="btns dock"><button class="btn go big" data-a="game" data-g="flash" data-id="${V.id}" data-from="${V.from}">Ещё раз</button><button class="btn lst big" data-a="nav" data-to="${V.from}">Закончить</button></div>`}
+  const c=cardBy(V.cur),x=cardBy(V.show);
+  return`${top("Молния",V.from)}<span class="chip">${V.ok} верно</span><span class="clock" id="clock">${Math.max(0,Math.ceil((V.t1-Date.now())/1000))} с</span></div>
+  <div class="qbox run fl ${V.last===undefined?"":V.last?"good":"bad"}"><div class="qhead"><div class="lab">Это правильный перевод?</div>${giant(c.t,88)}<p class="newru">${esc(x.d)}</p></div><div class="tf"><button class="opt" data-a="ffl" data-o="0"><kbd class="key">←</kbd>${I.x}Нет</button><button class="opt" data-a="ffl" data-o="1">${I.ok}Да<kbd class="key">→</kbd></button></div></div>`}
+const termRow=x=>`<div class="term"><b><span class="dot ${x.lv===2?"k":x.lv===1?"l":""}"></span>${dw(x.t)}</b><span>${esc(x.d)}${note(x,1)}</span>
+   <div class="acts"><button data-a="say" data-t="${esc(x.t)}" aria-label="Произнести">${I.say}</button><button class="${x.st?"on":""}" data-a="star" data-c="${x.id}" aria-label="${x.st?"Убрать из избранного":"В избранное"}">${x.st?I.star:I.starO}</button></div></div>`;
+const RH={
+ game:e=>{const d=e.dataset;clearInterval(timer);if(d.g==="flash")startFlash(d.id,d.from);else startRun(d.id,d.g,d.from)},
+ rnext:()=>nextRun(),rmc:e=>{const c=cardBy(V.q[0].id);answerRun(e.dataset.o===c.id,{pick:e.dataset.o,given:e.dataset.o===c.id?"":V.q[0].t==="cloze"?bareOf(cardBy(e.dataset.o)):cardBy(e.dataset.o).d})},
+ rpl:e=>{const o=e.dataset.o,ok="die "+o===pluralOf(cardBy(V.q[0].id));answerRun(ok,{pick:o,given:ok?"":"die "+o})},
+ rart:e=>{const c=cardBy(V.q[0].id);answerRun(c.t.startsWith(e.dataset.o+" "),{pick:e.dataset.o})},
+ rpa:e=>{V.art=e.dataset.o;tryBuild()},rput:e=>{V.use.push(+e.dataset.i);tryBuild()},rback:e=>{V.use.splice(+e.dataset.i,1);render()},rclear:()=>{V.use=[];render()},
+ rskip:()=>answerRun(false),rhint:()=>{const v=$("#rin")?.value;V.hint++;render();if(v)$("#rin").value=v},
+ ruml:e=>{const i=$("#rin");if(!i)return;const p=i.selectionStart??i.value.length;i.value=i.value.slice(0,p)+e.dataset.o+i.value.slice(i.selectionEnd??p);i.focus();i.setSelectionRange(p+1,p+1)},
+ ffl:e=>{if(V.end)return;const good=(V.show===V.cur)===(e.dataset.o==="1");V.last=good;sfx(good?"ok":"no");if(good)V.ok++;else{V.no++;V.bad.push(V.cur)}V.i++;dealFlash();render()}};
+
+// ===== Очки, уровни, награды =====
+const medal=t=>`<span class="medal" aria-hidden="true">${t}</span>`;
+const NEED=l=>50*l*(l-1);                     // очки, с которых начинается уровень l
+const lvlOf=x=>{let l=1;while(x>=NEED(l+1))l++;return l};
+const lvl=()=>lvlOf(DB.xp||0);
+const today=()=>(DB.xpd||{})[day()]||0, goal=()=>DB.prefs.goal||200;
+const mult=r=>r>=10?3:r>=6?2:r>=3?1.5:1;
+const BASE={mc:5,art:5,plural:8,cloze:8,hear:8,build:10,phrase:12,type:15};
+const learned=()=>allCards().filter(c=>c.lv===2).length;
+const AW=[["start","Первый раунд","доиграй раунд до конца","1",()=>DB.st.rounds>0],
+ ["w10","10 слов","выучи 10 слов","10",()=>learned()>=10],["w50","50 слов","выучи 50 слов","50",()=>learned()>=50],["w100","100 слов","выучи 100 слов","100",()=>learned()>=100],
+ ["d3","3 дня подряд","занимайся 3 дня подряд","3 дн",()=>streak()>=3],["d7","7 дней подряд","занимайся 7 дней подряд","7 дн",()=>streak()>=7],["d30","30 дней подряд","занимайся 30 дней подряд","30 дн",()=>streak()>=30],
+ ["perf","Без ошибок","раунд от 8 слов без ошибок","100%",()=>DB.st.perfect>0],["c10","10 подряд","10 верных ответов подряд","×10",()=>DB.st.combo>=10],
+ ["art","Хозяин артиклей","15 артиклей без ошибок","der",()=>DB.st.art>0],["fl20","Молния","20 верных за 60 секунд","60 с",()=>Object.entries(DB.best).some(([k,v])=>k.startsWith("flash:")&&v>=20)],
+ ["x1000","1000 очков","набери 1000 очков","1000",()=>DB.xp>=1000]];
+let NEWS=[];
+function setup(){DB.st={rounds:0,perfect:0,combo:0,art:0,...DB.st};DB.xpd=DB.xpd||{};DB.log=DB.log||{};
+  // за слова, выученные до появления очков
+  if(DB.xp==null)DB.xp=DB.sets.flatMap(s=>s.cards).reduce((a,c)=>a+(c.lv===2?10:c.lv===1?3:0),0);
+  if(!DB.aw){DB.aw={};for(const a of AW)if(a[4]())DB.aw[a[0]]=day()}}
+function gain(n){n=Math.round(n);if(!n)return 0;const l=lvl(),g=today();DB.xp+=n;DB.xpd[day()]=g+n;for(const k of Object.keys(DB.xpd))if(+k<day()-60)delete DB.xpd[k];
+  if(lvl()>l){NEWS.push({t:`Уровень ${lvl()}`,s:"Так держать",i:lvl()});sfx("up")}
+  if(g<goal()&&g+n>=goal())NEWS.push({t:"Цель на день готова",s:`${goal()} очков за сегодня`,i:goal()});
+  awards();return n}
+function awards(){for(const a of AW)if(!DB.aw[a[0]]&&a[4]()){DB.aw[a[0]]=day();NEWS.push({t:a[1],s:"Новая награда",i:`<img src="/img/aw/${a[0]}.webp" alt="">`})}}
+const newsHtml=()=>{const h=NEWS.map(n=>`<div class="card news">${medal(n.i)}<div><b>${n.t}</b><span>${n.s}</span></div></div>`).join("");return h};
+// в режимах без экрана итогов радость показываем сразу
+const pop=()=>{if(NEWS.length&&!["run","flash"].includes(V.v)){const n=NEWS.shift();NEWS=[];toast(n.t)}};
+let AC=null;
+function sfx(k){if(DB.prefs.mute)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();
+  const N={ok:[[660,0],[880,.08]],no:[[220,0],[175,.1]],up:[[523,0],[659,.1],[784,.2],[1047,.3]],tap:[[440,0]]}[k];
+  for(const[f,t]of N){const o=AC.createOscillator(),g=AC.createGain(),s=AC.currentTime+t;o.type=k==="no"?"triangle":"sine";o.frequency.value=f;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(k==="tap"?.03:.09,s+.01);g.gain.exponentialRampToValueAtTime(.0001,s+.18);o.connect(g).connect(AC.destination);o.start(s);o.stop(s+.2)}}catch(e){}}
+// ===== План на день: тренировка и две игры =====
+// первая игра та, где больше ошибок, вторая меняется каждый день
+const DAILY=["art","cloze","plural","hear","build","phrase"];
+const missed=k=>{const[no,n]=DB.gs?.[k]||[0,0];return n<10?0:no/n};
+function dayPlan(){const t=day(),cs=allCards(),can=k=>GAMES[k].ok(cs).length>=GAMES[k].min,p=DB.plan;
+  if(p?.t!==t||p.g.some(k=>!can(k))||!cardBy(p.w)){const ok=DAILY.filter(can),weak=ok.filter(k=>missed(k)>.1).sort((a,b)=>missed(b)-missed(a))[0],rot=ok.map((_,i)=>ok[(t*2+i)%ok.length]).filter(k=>k!==weak);
+    const w=cs.filter(c=>!isPhrase(c)&&raw(c)),same=p?.t===t;
+    DB.plan={t,g:[weak,...rot].filter(Boolean).slice(0,2),weak:weak||null,w:(same&&cardBy(p.w)?p.w:w[t*7%w.length]?.id)??cs[0]?.id,done:same?p.done:{}};store()}
+  return DB.plan}
+const stepsOf=p=>["train",...p.g];
+const nextStep=()=>{const p=dayPlan();return stepsOf(p).find(k=>!p.done[k])};
+const stepName=k=>k==="train"?"Тренировка":GAMES[k].n;
+const xpBar=()=>{const l=lvl(),a=NEED(l),b=NEED(l+1);return`<div class="xp"><div class="xpt"><b>Уровень ${l}</b><span>${DB.xp} ${plural(DB.xp,"очко","очка","очков").replace(/^\d+ /,"")}</span></div><div class="xpb"><i style="width:${Math.max(4,(DB.xp-a)/(b-a)*100)}%"></i></div><small>До уровня ${l+1} осталось ${b-DB.xp}</small></div>`};
+// крупное слово подгоняется под ширину карточки
+const PC=matchMedia("(min-width:1024px)");
+function fit(){document.querySelectorAll(".fit").forEach(e=>{const s=e.firstElementChild,W=e.clientWidth;if(!s||!W)return;s.style.fontSize="100px";const w=s.getBoundingClientRect().width;s.style.fontSize=Math.max(24,Math.min(PC.matches?+e.dataset.max:64,innerHeight*.13,(W-2)/w*100))+"px"})}
+const giant=(t,max=88,lang="de")=>{const x=String(t),h=lang==="de"?dw(x):esc(x);return x.length>16&&/\s/.test(x)?`<div class="gt long" lang="${lang}">${h}</div>`:`<div class="gt fit" data-max="${max}" lang="${lang}"><span>${h}</span></div>`};
+addEventListener("resize",fit);document.fonts?.ready.then(fit);document.fonts?.addEventListener?.("loadingdone",fit);
+
+// ================= HOME =================
+const TABS=[["home","Сегодня","learn"],["games","Игры","bolt"],["sets","Слова","cards"],["aw","Награды","star"]];
+const DARK=matchMedia("(prefers-color-scheme:dark)"),isDark=()=>DB.prefs.theme?DB.prefs.theme==="dark":DARK.matches;
+DARK.addEventListener("change",()=>{if(!DB.prefs.theme&&isTab(V.v))render()});
+const quickBtns=c=>`<button class="${c}${cloud.me?" in1":""}" data-a="acc" aria-label="${cloud.me?"Аккаунт":"Войти"}">${I.user}</button><button class="${c}" data-a="theme" data-v="${isDark()?"light":"dark"}" aria-label="${isDark()?"Светлая тема":"Тёмная тема"}">${isDark()?I.sun:I.moon}</button><button class="${c}" data-a="mute" aria-label="${DB.prefs.mute?"Включить звук":"Выключить звук"}" aria-pressed="${!DB.prefs.mute}">${DB.prefs.mute?I.mute:I.say}</button>`;
+const tabbar=()=>`<div class="nav"><a class="brand" href="/" data-a="tab" data-to="home" aria-label="Wortschatz, на главную"><img src="/logo.webp" alt="">Wortschatz</a><nav aria-label="Разделы">${TABS.map(([v,n,i])=>`<button data-a="tab" data-to="${v}" ${V.v===v||v==="sets"&&V.v==="set"?'aria-current="page"':""}>${v==="aw"?I.starO:I[i]}${n}</button>`).join("")}</nav><div class="foot">${quickBtns("ib")}<button class="ib" data-a="settings" aria-label="Настройки">${I.gear}</button></div></div>`;
+const isTab=v=>TABS.some(t=>t[0]===v);
+// страница «Слова»: наборы, а при поиске сами слова
+let setsBody=()=>"";
+const BOXES=["Новые","Пора","1 дн","3 дн","7 дн","14 дн","30 дн","60 дн"];
+function home(){
+  const all=allCards(),k=all.filter(c=>c.lv===2).length,hard=hardCards().length,last=DB.sets.find(s=>s.id===DB.last)||DB.sets[0];
+  const bar=(t,x="")=>`<div class="top"><h1>${t}</h1>${x}</div>`;
+  // на обложке набора три его же слова, по возможности короткие
+  const fan=cs=>{const f=cs.filter(c=>c.t.length<13);return(f.length>2?f:cs.slice().sort((a,b)=>a.t.length-b.t.length)).slice(0,3).map(c=>`<span>${dw(c.t)}</span>`).join("")};
+  const setCard=s=>{const c=counts(s);return`<div class="card set" data-a="open" data-id="${s.id}"><div class="fan" lang="de" aria-hidden="true">${fan(s.cards)}</div>
+   <div class="sf"><div><button class="open" data-a="open" data-id="${s.id}">${esc(s.title)}</button><span class="meta">${words(c.all)}${c.k?`, выучено ${c.k}`:""}</span></div><button class="ib play" style="--p:${c.k/(c.all||1)*100}%" data-a="game" data-g="train" data-id="${s.id}" data-from="sets" ${c.all?"":"disabled"} aria-label="Тренировать: ${esc(s.title)}">${I.play}</button></div></div>`};
+  const bx=Array(8).fill(0);for(const c of all)bx[isNew(c)?0:isDue(c)?1:box(c)+1]++;const mx=Math.max(1,...bx);
+  const boxes=()=>all.length?`<div class="sec"><h2>Картотека</h2><span class="muted small">${k} выучено</span><p>Верный ответ переносит слово в следующий ящик, ошибка возвращает назад. Подпись показывает, через сколько дней слово вернётся</p></div>
+  <div class="card boxes">${bx.map((x,i)=>`<div class="${i===1?"due":""} ${x?"":"z"}"><span class="st"><b>${x}</b>${x?`<i style="height:${Math.max(5,Math.round(x/mx*22)*5)}px"></i>`:""}</span>${BOXES[i]}</div>`).join("")}</div>`:"";
+  setsBody=()=>norm(V.qs2||"")?termList(allCards()):DB.sets.length?`<div class="grid">${DB.sets.map(setCard).join("")}</div>${boxes()}`:`<div class="empty">Наборов пока нет. Создай свой или вставь готовый список через «Импорт».</div>`;
+  const cont=last&&last.cards.length?`<div class="card cont"><div><small>Продолжить набор</small><b>${esc(last.title)}</b></div><button class="btn ghost" data-a="mode" data-m="cards" data-id="${last.id}">Карточки</button></div>`:"";
+  if(V.v==="games")return bar("Игры")+`<div class="games">${gameBtns(all,"all","games")}</div>${tabbar()}`;
+  if(V.v==="sets"){const n=f=>all.filter(c=>f==="st"?c.st:f==="k"?c.lv===2:c.lv!==2).length;
+   return bar("Слова",`<button class="btn ghost" data-a="import">${I.imp}Импорт</button><button class="btn co" data-a="new">${I.plus}Создать</button>`)+`<input class="inp srch" type="search" data-a-input="srch" value="${esc(V.qs2||"")}" placeholder="Найти по-немецки или по-русски" aria-label="Найти слово">
+   <div class="pills"><button data-a="open" data-id="all">Все <b>${all.length}</b></button><button data-a="smart" data-f="l">Учу <b>${n("l")}</b></button><button data-a="smart" data-f="k">Выучено <b>${k}</b></button><button data-a="smart" data-f="st">Избранное <b>${n("st")}</b></button>${hard>=3?`<button data-a="open" data-id="hard">Трудные <b>${hard}</b></button>`:""}</div>
+   <div id="terms">${setsBody()}</div>${tabbar()}`}
+  // сколько есть и сколько нужно; у остальных наград промежуточного счёта нет
+  const fl=Math.max(0,...Object.entries(DB.best).filter(x=>x[0].startsWith("flash:")).map(x=>x[1])),now={w:k,d:streak(),c:DB.st.combo,f:fl,x:DB.xp},of=a=>{const m=a[0].match(/^([wdcfx])l?(\d+)$/);return m?[Math.min(now[m[1]],+m[2]),+m[2]]:[0,1]};
+  const wait=AW.filter(a=>!DB.aw[a[0]]),ratio=a=>of(a)[0]/of(a)[1],nx=wait.find(a=>a[0]==="start")||wait.slice().sort((a,b)=>ratio(b)-ratio(a))[0];
+  const bar2=(c,m,t="")=>`<div class="ap"><i style="width:${Math.min(100,c/m*100)}%"></i></div><span class="an">${c} из ${m}${t}</span>`;
+  if(V.v==="aw"){const prog=a=>of(a)[1]>1?bar2(...of(a)):"",img=id=>`<img src="/img/aw/${id}.webp" alt="" width="720" height="540">`;
+   return bar("Награды",`<span class="chip">${AW.length-wait.length} из ${AW.length}</span>`)+`<section class="today next">${nx?`<div><p>Ближайшая награда</p><p class="n">${nx[1]}</p><p>${nx[2]}</p>${prog(nx)}<button class="btn co big" data-a="game" data-g="${{art:"art",fl20:"flash"}[nx[0]]||"train"}" data-id="all" data-from="aw">Заниматься</button></div>${img(nx[0])}`:`<div><p class="n">Все награды твои</p><p>Уровень ${lvl()} и дальше без потолка</p></div>${img("x1000")}`}</section>
+   <div class="aws">${AW.map(a=>{const d=DB.aw[a[0]];return`<div class="aw ${d?"on":""}">${img(a[0])}<div class="gl"><b>${a[1]}</b>${d?`<small class="ad">${I.ok}${new Date(d*864e5).toLocaleDateString("ru",{day:"numeric",month:"long",timeZone:"UTC"})}</small>`:`<small>${a[2]}</small>${prog(a)}`}</div></div>`}).join("")}</div>
+   <div class="sec"><h2>Как это работает</h2></div><div class="whys">
+  <details class="why"><summary>Как считаются очки</summary><ul><li>Чем труднее задание, тем больше: узнать слово 5, вставить в предложение 8, собрать из букв 10, написать самому 15.</li><li>Слово повторил вовремя: +5. Лишний повтор или подсказка: вдвое меньше.</li><li>Серия без ошибок умножает очки: с 3 подряд ×1,5, с 6 ×2, с 10 ×3.</li><li>Раунд от 8 слов без ошибок: +20.</li></ul></details>
+  <details class="why"><summary>Почему слова так запоминаются</summary><ul>
+   <li>Вспоминать полезнее, чем перечитывать. Поэтому здесь почти везде нужно ответить. <a href="https://scholars.duke.edu/publication/954654">Обзор Dunlosky</a></li>
+   <li>Повторять лучше с перерывами. Верный ответ отодвигает слово на 1, 3, 7, 14, 30, 60 дней, ошибка возвращает его сразу. <a href="https://link.springer.com/10.1007/s10648-020-09572-8">Метаанализ</a></li>
+   <li>Слово, сказанное вслух, запоминается лучше, чем прочитанное молча. <a href="https://journals.sagepub.com/doi/10.1177/0963721417691356">Эффект произнесения</a></li>
+   <li>Слова из разных наборов идут вперемешку: похожие слова подряд легче спутать. <a href="https://escholarship.org/content/qt85r106kk/qt85r106kk.pdf">Исследование</a></li></ul></details></div>
+  <p class="small foot">Прогресс хранится в этом браузере. Перенести на другое устройство можно через копию в настройках.</p>${tabbar()}`}
+  // сегодня
+  const p=trainPlan(all),plan=[...p.d,...p.n],n=plan.length,st=streak(),td=today(),gl=goal(),log=DB.log||{},t=day(),mon=t-(new Date().getDay()+6)%7;
+  const top1=bar("Сегодня",quickBtns("ib")+`<button class="ib" data-a="settings" aria-label="Настройки">${I.gear}</button>`),bg=`<span class="bg" aria-hidden="true">ß</span><span class="bg" aria-hidden="true">ä</span>`;
+  if(!all.length)return top1+`<section class="today next hero">${bg}<div><p class="n">Слов пока нет</p><p>Создай набор или вставь список</p><button class="btn co big" data-a="import">Добавить слова</button></div></section>${tabbar()}`;
+  const dp=dayPlan(),steps=stepsOf(dp),nxs=nextStep(),left=steps.filter(x=>!dp.done[x]).length,w=cardBy(dp.w),todo=[p.d.length&&`${p.d.length} повторить`,p.n.length&&`${p.n.length} ${p.n.length===1?"новое":"новых"}`].filter(Boolean).join(", ");
+  const deck=[...new Set(["die","das","der"].map(a=>plan.find(c=>c.t.startsWith(a+" ")&&isNoun(c))).filter(Boolean).concat(plan.filter(c=>c.t.length<20)))].slice(0,3);
+  const [ttl,sub,go1]=nxs==="train"?[p.extra?"Всё повторено":plural(n,"слово","слова","слов"),p.extra?`Можно закрепить ещё ${words(n)}`:todo,p.extra?"Закрепить":"Начать тренировку"]
+    :nxs?[left===1?"Последний шаг":"Осталось "+plural(left,"шаг","шага","шагов"),`Дальше «${stepName(nxs)}»: ${GAMES[nxs].s}`,"Продолжить"]:["План выполнен",p.extra?"На сегодня всё, возвращайся завтра":`Если есть силы: ещё ${todo}`,"Ещё тренировка"];
+  const step=(x,i)=>{const d=dp.done[x];return`<button class="game step g-${x} ${d?"done":""}" data-a="game" data-g="${x}" data-id="all" data-from="home" ${x===nxs?'aria-current="step"':""}><img src="/img/games/${x}.webp" alt="" width="720" height="540"><span class="gl"><b>${stepName(x)}</b><small>${d?"Сделано":x==="train"?(p.extra?"закрепить слова":todo):x===dp.weak?"тут больше ошибок":GAMES[x].s}</small></span><span class="stn">${d?I.ok:i+1}</span></button>`};
+  const line=(lab,b,btn)=>`<div class="card cont"><div><small>${lab}</small><b>${b}</b></div>${btn}</div>`;
+  return top1+`<section class="today next hero">${bg}<div><p class="n">${ttl}</p><p>${sub}</p>${bar2(td,gl,` очков за день, уровень ${lvl()}`)}<button class="btn co big" data-a="game" data-g="${nxs||"train"}" data-id="all" data-from="home">${go1}</button></div>
+   ${nxs==="train"&&deck.length?`<div class="deck" aria-hidden="true">${deck.map(c=>`<div><b>${dw(c.t)}</b><span>${esc(c.d)}</span></div>`).join("")}</div>`:`<img src="/img/${nxs?"games/"+nxs:"aw/perf"}.webp" alt="" width="720" height="540">`}</section>
+  <div class="sec"><h2>План на день</h2><span class="muted small">${steps.length-left} из ${steps.length}</span></div><div class="steps">${steps.map(step).join("")}</div>
+  <div class="trio"><div class="card wday"><small>Слово дня</small><button class="ib" data-a="say" data-t="${esc(w.t)}" aria-label="Произнести">${I.say}</button><p class="wd" lang="de">${dw(w.t)}</p>${V.wd?`<p>${esc(w.d)}</p>${note(w,1)}`:`<button class="btn ghost" data-a="wd">Показать перевод</button>`}</div>
+   <div class="card"><small>Дней подряд</small><p class="wd">${st}</p><div class="week">${["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map((x,i)=>`<span class="${log[mon+i]?"on":""} ${mon+i===t?"now":""}"><i>${log[mon+i]?I.ok:""}</i>${x}</span>`).join("")}</div></div>
+   ${nx?`<button class="card nxa" data-a="tab" data-to="aw"><small>Ближайшая награда</small><span class="wd">${nx[1]}</span><img src="/img/aw/${nx[0]}.webp" alt="" width="720" height="540">${of(nx)[1]>1?`<span class="nb">${bar2(...of(nx))}</span>`:`<span class="nb muted">${nx[2]}</span>`}</button>`:""}</div>
+  ${hard>=3?line("Не даются",plural(hard,"трудное слово","трудных слова","трудных слов"),`<button class="btn ghost" data-a="game" data-g="train" data-id="hard" data-from="home">Повторить</button>`):cont}${tabbar()}`}
+
+const termList=list=>{const q=norm(V.qs2||""),l=q?list.filter(x=>norm(x.t+" "+x.d).includes(q)):list,n=V.n||30;
+  return`<div class="terms">${l.slice(0,n).map(termRow).join("")||`<div class="empty">${q?"Такого слова нет.":"Тут пусто."}</div>`}</div>${l.length>n?`<button class="btn ghost big more" data-a="more">Показать ещё ${Math.min(30,l.length-n)}</button>`:""}`};
+const pickList=()=>{const s=setOf(V.id),f=V.f||"all";return s.cards.filter(x=>f==="all"||(f==="st"?x.st:f==="k"?x.lv===2:x.lv!==2))};
+// ================= SET =================
+function setPage(){
+  const s=setOf(V.id);if(!s)return go("home"),"";
+  const virt=!!VIRT[s.id],c=counts(s),f=V.f||"all";
+  const list=s.cards.filter(x=>f==="all"||(f==="st"?x.st:f==="k"?x.lv===2:x.lv!==2));
+  const m=(k,n,ic,sub)=>`<button class="mode" data-a="mode" data-m="${k}" data-id="${s.id}" ${s.cards.length?"":"disabled"} title="${sub}"><i>${I[ic]}</i>${n}</button>`;
+  return`${top("Слова","sets")}${virt?"":`<button class="ib" data-a="edit" data-id="${s.id}" aria-label="Редактировать набор">${I.edit}</button>`}</div>
+  <div class="shead sh2"><h1>${esc(s.title)}</h1><button class="btn go big" data-a="game" data-g="train" data-id="${s.id}" data-from="set" ${s.cards.length?"":"disabled"}>Тренировка</button>
+   <div class="meta full"><span>${words(c.all)}</span><span><span class="dot k"></span>${c.k} выучено</span><span><span class="dot l"></span>${c.l} изучаю</span><span><span class="dot"></span>${c.n} не начато</span></div><div class="full">${bar3(s)}</div></div>
+  <div class="modes">${m("cards","Карточки","cards","листай")}${m("learn","Заучивание","learn","до результата")}${m("test","Тест","test","проверь себя")}${m("write","Письмо","write","пиши ответ")}${gameBtns(s.cards,s.id,"set",1)}</div>
+  ${virt?"":voiceOffer(s.cards)}<div class="sec"><h2>Слова набора</h2></div>
+  <div class="tabs">${[["all","Все"],["l","Ещё учу"],["k","Выучено"],["st","Избранное"]].map(([k,n])=>`<button data-a="filt" data-f="${k}" aria-pressed="${f===k}">${n}</button>`).join("")}</div>
+  ${s.cards.length>25?`<input class="inp srch" id="srch" type="search" data-a-input="srch" value="${esc(V.qs2||"")}" placeholder="Найти слово" aria-label="Найти слово">`:""}
+  <div id="terms">${termList(list)}</div>${tabbar()}`}
+
+// ================= FLASHCARDS =================
+function startCards(id,ids){const s=setOf(id);let pool=s.cards.filter(c=>!DB.prefs.starred||c.st);if(ids)pool=s.cards.filter(c=>ids.includes(c.id));if(!pool.length)pool=s.cards;if(!ids)pool=cap(id,pool,20);
+  V={v:"cards",id,order:(DB.prefs.shuffle?shuffle(pool):pool).map(c=>c.id),i:0,k:[],l:[],hist:[],flip:false};render()}
+function cardsView(){
+  const s=setOf(V.id),n=V.order.length;
+  if(V.i>=n){const p=Math.round(V.k.length/n*100);
+    return`${top("Карточки","set")}</div><div class="res"><h2>${p===100?"Всё знаешь":"Так держать"}</h2>
+    <div class="rrow"><div class="ring" style="--p:${p}"><b>${p}%</b></div><div><p><b style="color:var(--ok)">Знаю: ${V.k.length}</b></p><p><b style="color:var(--vioT)">Ещё учу: ${V.l.length}</b></p></div></div>
+    <div class="btns">${V.l.length?`<button class="btn co big" data-a="cardsAgain">Повторить ${plural(V.l.length,"карточку","карточки","карточек")}</button>`:""}
+    <button class="btn big" data-a="mode" data-m="learn" data-id="${s.id}">Перейти в заучивание</button><button class="btn ghost big" data-a="mode" data-m="cards" data-id="${s.id}">Начать заново</button></div></div>`}
+  const c=s.cards.find(x=>x.id===V.order[V.i]);
+  const tFirst=DB.prefs.dir==="td";
+  return`${top(`${V.i+1} / ${n}`,"set")}<button class="ib" data-a="nav" data-to="set" aria-label="Закрыть">${I.x}</button></div>
+  <div class="pbar"><i style="width:${V.i/n*100}%"></i></div>
+  <div class="fc ${V.flip?"flip":""}" id="fc" tabindex="0" role="button" aria-label="Карточка, нажми чтобы перевернуть">
+   <span class="stamp l" id="stl">Ещё учу</span><span class="stamp k" id="stk">Знаю</span>
+   <div class="in"><div class="face"><span class="lab">${tFirst?"По-немецки":"По-русски"}</span>${tFirst?`<button class="say" data-a="say" data-t="${esc(c.t)}" aria-label="Произнести">${I.say}</button>`:""}<button class="star ${c.st?"on":""}" data-a="star" data-c="${c.id}" aria-label="Избранное">${c.st?I.star:I.starO}</button><div class="w${Q(c).length>14?" long":""}" lang="${DB.prefs.dir==="td"?"de":"ru"}">${qh(c)}</div><span class="tip">${PC.matches?"Пробел: перевернуть · ← ещё учу · → знаю":"Нажми, чтобы перевернуть · свайп влево или вправо"}</span></div>
+   <div class="face b"><span class="lab">${tFirst?"По-русски":"По-немецки"}</span>${!tFirst?`<button class="say" data-a="say" data-t="${esc(c.t)}" aria-label="Произнести">${I.say}</button>`:""}<div class="w${A(c).length>14?" long":""}" lang="${DB.prefs.dir==="td"?"ru":"de"}">${ah(c)}</div>${note(c)}</div></div></div>
+  <div class="fbtns"><button class="l" data-a="fc" data-k="0">${I.x}Ещё учу <em>${V.l.length}</em></button><button class="k" data-a="fc" data-k="1">${I.ok}Знаю <em>${V.k.length}</em></button></div>
+  <div class="tools"><button data-a="fcUndo" ${V.hist.length?"":"disabled"}>${I.undo}Назад</button><button data-a="pref" data-p="shuffle" aria-pressed="${DB.prefs.shuffle}">${I.mix}Перемешать</button><button data-a="pref" data-p="starred" aria-pressed="${DB.prefs.starred}">${I.star}Избранные</button><button data-a="dir">${I.swap}${tFirst?"Нем → рус":"Рус → нем"}</button></div>`}
+function fcAnswer(know){const s=setOf(V.id),c=s.cards.find(x=>x.id===V.order[V.i]);V.hist.push({id:c.id,old:Object.fromEntries(REP.map(k=>[k,c[k]])),know});
+  if(know&&isDue(c))gain(2);else if(know)gain(1);sfx("tap");rep(c,know);if(know)c.lv=2;twins(c);(know?V.k:V.l).push(c.id);V.i++;V.flip=false;if(!VIRT[s.id])DB.last=s.id;save();render()}
+function bindSwipe(){const el=$("#fc");if(!el)return;let x0=null,dx=0,id=null;const inn=el.querySelector(".in");
+  el.addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;x0=e.clientX;dx=0;id=e.pointerId;el.setPointerCapture(id);el.classList.add("drag")});
+  el.addEventListener("pointermove",e=>{if(x0===null)return;dx=e.clientX-x0;inn.style.transform=`translateX(${dx}px) rotate(${dx/18}deg)${V.flip?" rotateY(180deg)":""}`;$("#stk").style.opacity=Math.max(0,dx/100);$("#stl").style.opacity=Math.max(0,-dx/100)});
+  const end=()=>{if(x0===null)return;el.classList.remove("drag");inn.style.transform="";$("#stk").style.opacity=0;$("#stl").style.opacity=0;const d=dx;x0=null;
+    if(Math.abs(d)>90)fcAnswer(d>0);else if(Math.abs(d)<6){V.flip=!V.flip;el.classList.toggle("flip",V.flip)}};
+  el.addEventListener("pointerup",end);el.addEventListener("pointercancel",()=>{dx=0;end()})}
+
+// ================= LEARN =================
+function startLearn(id){const s=setOf(id);const pool=s.cards.filter(c=>!DB.prefs.starred||c.st);const use=cap(id,pool.length?pool:s.cards,12);
+  V={v:"learn",id,ids:use.map(c=>c.id),stage:Object.fromEntries(use.map(c=>[c.id,c.lv===2?1:0])),last:null,q:null,ans:null,streak:0};nextLearn()}
+function nextLearn(){const s=setOf(V.id);const active=shuffle(V.ids.filter(i=>V.stage[i]<2)).slice(0,7);
+  if(!active.length){V.q=null;render();return}
+  let id=active.find(i=>i!==V.last)||active[0];V.last=id;const c=s.cards.find(x=>x.id===id);
+  const type=V.stage[id]===0&&s.cards.length>1?"mc":"wr";
+  V.q={id,type,opts:type==="mc"?shuffle([c,...shuffle(s.cards.filter(x=>x.id!==id)).slice(0,3)]).map(x=>x.id):null};V.ans=null;render()}
+function learnView(){const s=setOf(V.id),tot=V.ids.length,done=V.ids.filter(i=>V.stage[i]>=2).length,half=V.ids.filter(i=>V.stage[i]===1).length;
+  const head=`${top("Заучивание","set")}<span class="chip">${done} / ${tot}</span></div><div class="pbar"><i style="width:${(done+half/2)/tot*100}%"></i></div>`;
+  if(!V.q)return head+`<div class="res"><h2>Весь набор выучен</h2><p class="muted">${words(tot)} пройдено и с выбором, и письменно.</p><div class="btns"><button class="btn co big" data-a="mode" data-m="test" data-id="${s.id}">Пройти тест</button><button class="btn ghost big" data-a="learnReset">Начать заново</button></div></div>`;
+  const c=s.cards.find(x=>x.id===V.q.id),a=V.ans;
+  let body="";
+  if(V.q.type==="mc")body=`<div class="lab">Выбери правильный ответ</div><div class="opts ${a?"lans":""}">${V.q.opts.map((o,i)=>{const x=s.cards.find(y=>y.id===o);const cls=a?(o===c.id?"ok":a.pick===o?"no":""):"";return`<button class="opt ${cls}" data-a="lmc" data-o="${o}" ${a?"disabled":""}><kbd>${i+1}</kbd>${esc(A(x))}</button>`}).join("")}</div>`;
+  else body=`<div class="lab">Напиши ответ</div>${a?"":`<form class="answer" data-a-submit="lwr"><input class="inp" id="lin" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Твой ответ" aria-label="Твой ответ"><button class="btn co">Ответить</button></form><button class="btn ghost" data-a="lskip">Не знаю</button>`}`;
+  let fb="";if(a)fb=a.ok?`<div class="fb ok">${["Отлично.","Верно.","Так держать.","Супер."][c.id.charCodeAt(c.id.length-1)%4]} ${esc(A(c))}</div>`
+    :`<div class="fb no">${a.given?`Ты ответил: «${esc(a.given)}»<br>`:""}Правильно: <b>${esc(A(c))}</b>${V.q.type==="wr"&&a.given?`<br><button class="btn ghost" data-a="lover">Я ответил правильно</button>`:""}</div>`;
+  return head+`<div class="qbox"><div class="qhead"><div class="lab">${V.q.type==="mc"?"Выбери перевод":"Переведи"}</div><div class="w"><span>${qh(c)}</span>${DB.prefs.dir==="td"?`<button class="ib" data-a="say" data-t="${esc(c.t)}" aria-label="Произнести">${I.say}</button>`:""}</div></div>${body}${fb}${a?note(c):""}${a?`<button class="btn big" data-a="lnext" id="lnext">Дальше</button>`:""}</div>
+  <div class="tools one"><button data-a="dir">${I.swap}${DB.prefs.dir==="td"?"Нем → рус":"Рус → нем"}</button></div>`}
+function learnAnswer(ok,info){const s=setOf(V.id),c=s.cards.find(x=>x.id===V.q.id);if(ok)gain(V.q.type==="mc"?3:8);sfx(ok?"ok":"no");
+  if(ok){V.stage[c.id]++;if(V.stage[c.id]>=2){rep(c,true);c.lv=2}else if(c.lv===0)c.lv=1}else{V.stage[c.id]=0;rep(c,false)}twins(c);
+  V.ans={ok,...info};if(!VIRT[s.id])DB.last=s.id;save();render();setTimeout(()=>$("#lnext")?.focus(),30)}
+
+// ================= TEST =================
+function testView(){const s=setOf(V.id);
+  if(!V.qs){const o=V.o||(V.o={n:Math.min(10,s.cards.length),mc:true,tf:true,wr:true});
+    return`${top("Тест","set")}</div><div class="shead"><h1>Настрой тест</h1><p class="muted">${esc(s.title)}</p></div>
+    <div class="setup"><label>Вопросов <select data-a-change="tn">${[5,10,20,s.cards.length].filter((x,i,a)=>x<=s.cards.length&&a.indexOf(x)===i).map(x=>`<option ${x===o.n?"selected":""}>${x}</option>`).join("")}</select></label>
+    <label>С выбором ответа<input type="checkbox" data-a-change="tt" data-k="mc" ${o.mc?"checked":""}></label>
+    <label>Верно / неверно<input type="checkbox" data-a-change="tt" data-k="tf" ${o.tf?"checked":""}></label>
+    <label>Письменные<input type="checkbox" data-a-change="tt" data-k="wr" ${o.wr?"checked":""}></label>
+    <button class="btn co big" data-a="tstart">Начать тест</button></div>`}
+  const res=V.done?V.qs.map((q,i)=>grade(q,V.ans[i])):null,score=res?res.filter(Boolean).length:0,p=res?Math.round(score/V.qs.length*100):0;
+  return`${top("Тест","set")}<span class="chip">${V.qs.length} вопросов</span></div>
+  ${V.done?`<div class="res"><h2>${p>=90?"Блестяще":p>=60?"Хороший результат":"Есть над чем поработать"}</h2><div class="rrow"><div class="ring" style="--p:${p}"><b>${p}%</b></div><div><b style="color:var(--ok)">Правильно: ${score}</b><br><b style="color:var(--bad)">Ошибок: ${V.qs.length-score}</b></div></div>
+    <div class="btns"><button class="btn co big" data-a="tnew">Новый тест</button>${score<V.qs.length?`<button class="btn ghost big" data-a="mode" data-m="learn" data-id="${s.id}">Учить ошибки в заучивании</button>`:""}</div></div>`:""}
+  <div class="qbox">${V.qs.map((q,i)=>{const c=s.cards.find(x=>x.id===q.id),a=V.ans[i],r=res?.[i];
+    let h=`<div class="tq"><div class="lab">${i+1} из ${V.qs.length} · ${q.t==="mc"?"выбери ответ":q.t==="tf"?"верно или неверно?":"напиши ответ"}</div><div class="w"><span>${qh(c)}</span></div>`;
+    if(q.t==="mc")h+=`<div class="opts">${q.opts.map(o=>{const x=s.cards.find(y=>y.id===o);const cls=V.done?(o===c.id?"ok":a===o?"no":""):(a===o?"pick":"");return`<button class="opt ${cls}" data-a="tans" data-i="${i}" data-v="${o}" ${V.done?"disabled":""}>${esc(A(x))}</button>`}).join("")}</div>`;
+    if(q.t==="tf"){const x=s.cards.find(y=>y.id===q.show);h+=`<p>Перевод: <b>${esc(A(x))}</b></p><div class="tf">${["true","false"].map(v=>`<button class="opt ${a===v?"pick":""}" data-a="tans" data-i="${i}" data-v="${v}" ${V.done?"disabled":""}>${v==="true"?"Верно":"Неверно"}</button>`).join("")}</div>`}
+    if(q.t==="wr")h+=`<input class="inp" data-a-input="twr" data-i="${i}" value="${esc(a||"")}" ${V.done?"disabled":""} autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Твой ответ" aria-label="Ответ на вопрос ${i+1}">`;
+    if(V.done)h+=`<div class="fb ${r?"ok":"no"}">${r?"Верно":`Неверно. Правильно: <b>${esc(A(c))}</b>`}</div>`;
+    if(V.done)h+=note(c);return h+"</div>"}).join("")}
+  ${V.done?"":`<button class="btn co big" data-a="tcheck">Проверить ответы</button>`}</div>`}
+function grade(q,a){const s=setOf(V.id),c=s.cards.find(x=>x.id===q.id);if(q.t==="mc")return a===q.id;if(q.t==="tf")return a===(q.show===q.id?"true":"false");return isRight(a||"",A(c))}
+function makeTest(){const s=setOf(V.id),o=V.o,types=["mc","tf","wr"].filter(t=>o[t]);if(!types.length)return toast("Выбери хотя бы один тип вопросов");
+  V.qs=shuffle(s.cards).slice(0,o.n).map((c,i)=>{let t=types[i%types.length];if(s.cards.length<2&&t!=="wr")t="wr";
+    if(t==="mc")return{t,id:c.id,opts:shuffle([c,...shuffle(s.cards.filter(x=>x.id!==c.id)).slice(0,3)]).map(x=>x.id)};
+    if(t==="tf")return{t,id:c.id,show:Math.random()<.5?c.id:shuffle(s.cards.filter(x=>x.id!==c.id))[0].id};return{t,id:c.id}});
+  V.qs=shuffle(V.qs);V.ans={};V.done=false;render();window.scrollTo(0,0)}
+
+// ================= MATCH =================
+let timer=null;
+function startMatch(){const s=setOf(V.id);const cs=shuffle(s.cards).slice(0,6);
+  V.tiles=shuffle(cs.flatMap(c=>[{id:c.id,txt:c.t,k:c.id+"t"},{id:c.id,txt:c.d,k:c.id+"d"}]));V.gone={};V.sel=null;V.t0=Date.now();V.pen=0;V.end=null;render();tickMatch()}
+function tickMatch(){clearInterval(timer);timer=setInterval(()=>{const e=$("#clock");if(!e||V.v!=="match"||V.end){clearInterval(timer);return}e.textContent=fmt(Date.now()-V.t0+V.pen)},100)}
+const fmt=ms=>(ms/1000).toFixed(1)+" с";
+function matchView(){const s=setOf(V.id),best=DB.best[s.id];
+  if(!V.tiles)return`${top("Подбор","set")}</div><div class="res"><h2>Собери пары как можно быстрее</h2><p class="muted">Нажимай на слово и его перевод. За ошибку +1 секунда.${best?` Твой рекорд: <b>${fmt(best)}</b>.`:""}</p><button class="btn co big" data-a="mstart" ${s.cards.length<2?"disabled":""}>Начать игру</button></div>`;
+  if(V.end){const rec=!best||V.end<=best;return`${top("Подбор","set")}</div><div class="res"><h2>${rec?"Новый рекорд":"Готово"}</h2><div class="big-time">${fmt(V.end)}</div><p><b>+${V.got} очков</b></p>${best&&!rec?`<p class="muted">Рекорд: ${fmt(best)}</p>`:""}<button class="btn co big" data-a="mstart">Играть ещё</button></div>`}
+  return`${top("Подбор","set")}<span class="clock" id="clock">${fmt(Date.now()-V.t0+V.pen)}</span></div>
+  <div class="mgrid">${V.tiles.map(t=>`<button class="tile ${V.gone[t.id]?"gone":""} ${V.sel===t.k?"sel":""}" data-a="tile" data-k="${t.k}" lang="${t.k.endsWith("t")?"de":"ru"}">${t.k.endsWith("t")?dw(t.txt):esc(t.txt)}</button>`).join("")}</div>`}
+function tile(k){const t=V.tiles.find(x=>x.k===k);if(!V.sel){V.sel=k;render();return}if(V.sel===k){V.sel=null;render();return}
+  const a=V.tiles.find(x=>x.k===V.sel);
+  if(a.id===t.id){V.gone[t.id]=1;V.sel=null;if(Object.keys(V.gone).length*2===V.tiles.length){V.end=Date.now()-V.t0+V.pen;const s=setOf(V.id);if(!DB.best[s.id]||V.end<DB.best[s.id])DB.best[s.id]=V.end;V.got=gain(V.tiles.length*2);sfx("up");save()}else sfx("ok");render()}
+  else{sfx("no");V.pen+=1000;const ks=[V.sel,k];V.sel=null;render();ks.forEach(x=>document.querySelector(`[data-k="${x}"]`)?.classList.add("bad"))}}
+
+// ================= WRITE (spell) =================
+function startWrite(id){const s=setOf(id);const p=s.cards.filter(c=>!DB.prefs.starred||c.st);V={v:"write",id,order:shuffle(cap(id,p.length?p:s.cards,15)).map(c=>c.id),i:0,ok:0,ans:null};render()}
+function writeView(){const s=setOf(V.id),n=V.order.length;
+  if(V.i>=n){const p=Math.round(V.ok/n*100);return`${top("Письмо","set")}</div><div class="res"><h2>Раунд окончен</h2><div class="rrow"><div class="ring" style="--p:${p}"><b>${p}%</b></div><div><b>${V.ok} из ${n}</b> без ошибок</div></div><button class="btn co big" data-a="mode" data-m="write" data-id="${s.id}">Ещё раунд</button></div>`}
+  const c=s.cards.find(x=>x.id===V.order[V.i]),a=V.ans;
+  return`${top(`${V.i+1} / ${n}`,"set")}<span class="chip">${V.ok} верно</span></div><div class="pbar"><i style="width:${V.i/n*100}%"></i></div>
+  <div class="qbox"><div class="qhead"><div class="lab">Напиши ${DB.prefs.dir==="td"?"перевод":"по-немецки"}</div><div class="w"><span>${qh(c)}</span></div></div>
+  ${a?`<div class="fb ${a.ok?"ok":"no"}">${a.ok?"Верно: "+esc(A(c)):`Правильно: <b>${esc(A(c))}</b>${a.given?`<br>Ты ответил: «${esc(a.given)}»`:""}`}</div>${note(c)}<button class="btn big" data-a="wnext" id="wnext">Дальше</button>`
+   :`<form class="answer" data-a-submit="wgo"><input class="inp" id="win" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Ответ" aria-label="Ответ"><button class="btn co">Проверить</button></form><button class="btn ghost" data-a="wskip">Показать ответ</button>`}</div>
+  <div class="tools one"><button data-a="dir">${I.swap}${DB.prefs.dir==="td"?"Нем → рус":"Рус → нем"}</button></div>`}
+
+// ================= EDITOR / IMPORT =================
+function openEditor(id){const s=id&&setOf(id);
+  V={v:"edit",id:id||null,title:s?s.title:"",rows:s?s.cards.map(c=>({id:c.id,t:c.t,d:c.d,n:raw(c)})):[1,2,3].map(()=>({id:uid(),t:"",d:"",n:""}))};render()}
+// Импорт: вставил или выбрал файл, проверил, добавил. V.ed: редактор, из которого пришли
+function openImport(ed){V={v:"import",txt:"",sep:"auto",rows:[],to:"new",title:"",skip:true,ed};render();window.scrollTo(0,0)}
+function impCheck(){const have=new Set((V.ed?V.ed.rows:allCards()).map(c=>norm(c.t)));
+  for(const x of V.rows){const k=norm(x.t);x.dup=!!k&&have.has(k);if(k&&x.d.trim())have.add(k)}
+  V.good=V.rows.filter(x=>x.t.trim()&&x.d.trim()&&!(V.skip&&x.dup))}
+const impParse=()=>{V.rows=parseWords(V.txt,V.sep)};
+function impPrev(){impCheck();const no=V.rows.filter(x=>!x.t.trim()||!x.d.trim()).length,dup=V.rows.filter(x=>x.dup).length;
+  if(!V.rows.length)return`<div class="imphelp"><b>Любой вид подойдёт</b><p>der Hund - собака</p><p>die Katze, -n = кошка</p><p>дом; das Haus</p><p>Разделитель, порядок языков и множественное число распознаются сами. Третий столбец таблицы станет пояснением</p></div>`;
+  return`<div class="sec"><h2>Распознано: ${V.rows.length}</h2>${no?`<span class="chip warn">без пары: ${no}</span>`:""}${dup?`<label class="chip"><input type="checkbox" data-a-change="iskip" ${V.skip?"checked":""}>Пропустить повторы: ${dup}</label>`:""}</div>
+  <div class="irows">${V.rows.map((x,i)=>`<div class="irow ${!x.t.trim()||!x.d.trim()?"warn":x.dup&&V.skip?"dup":""}"><input data-a-input="ir" data-i="${i}" data-k="t" value="${esc(x.t)}" lang="de" placeholder="Немецкий" aria-label="Слово ${i+1}"><input data-a-input="ir" data-i="${i}" data-k="d" value="${esc(x.d)}" placeholder="Перевод" aria-label="Перевод ${i+1}"><button data-a="idel" data-i="${i}" aria-label="Убрать строку ${i+1}">${I.x}</button>${x.n||x.dup?`<small>${[x.dup?"уже есть":"",esc(x.n)].filter(Boolean).join(" · ")}</small>`:""}</div>`).join("")}</div>`}
+const impBtn=()=>V.good.length?`Добавить ${plural(V.good.length,"слово","слова","слов")}`:"Добавить";
+function impFresh(){const p=$("#prev");if(p)p.innerHTML=impPrev();impFoot()}
+function impFoot(){impCheck();const b=$("#iadd");if(b){b.textContent=impBtn();b.disabled=!V.good.length}}
+function importView(){const prev=impPrev();return`<div class="sbar"><button class="ib" data-a="iback" aria-label="Назад">${I.back}</button><h2>Импорт слов</h2></div>
+  <div class="impg"><section class="card drop"><h1>Вставь список слов</h1><p class="muted">Из Quizlet, Excel, заметок или учебника. Файл можно перетащить прямо сюда</p>
+   <div class="ibtns">${navigator.clipboard?.readText?`<button class="btn co" data-a="ipaste">Вставить из буфера</button>`:""}<label class="btn ghost">${I.imp}Выбрать файл<input class="vh" type="file" accept=".txt,.csv,.tsv,text/plain,text/csv" data-a-change="ifile"></label></div>
+   <textarea data-a-input="etxt" aria-label="Список слов" placeholder="der Hund - собака&#10;die Katze - кошка">${esc(V.txt)}</textarea>
+   <details><summary>Распозналось неправильно?</summary><label>Что стоит между словом и переводом<select data-a-change="isep">${Object.entries(SEPS).map(([k,n])=>`<option value="${k}" ${V.sep===k?"selected":""}>${n}</option>`).join("")}</select></label><button class="btn ghost" data-a="iswap">${I.swap}Поменять столбцы местами</button></details></section>
+  <section id="prev">${prev}</section></div>
+  <div class="sticky ifoot">${V.ed?"":`<select data-a-change="ito" aria-label="Куда добавить"><option value="new">Новый набор</option>${DB.sets.map(s=>`<option value="${s.id}" ${V.to===s.id?"selected":""}>${esc(s.title)}</option>`).join("")}</select>${V.to==="new"?`<input class="inp" data-a-input="etitle" value="${esc(V.title)}" placeholder="Название набора" aria-label="Название набора">`:""}`}<button class="btn co big" id="iadd" data-a="iadd" ${V.good.length?"":"disabled"}>${impBtn()}</button></div>`}
+async function readFile(f){if(!f)return;if(f.size>2e6)return toast("Файл больше 2 МБ, раздели его на части");
+  const b=new Uint8Array(await f.arrayBuffer());if(b[0]===0x50&&b[1]===0x4b)return toast("Это файл Excel или Word. Скопируй столбцы и вставь сюда");let t;
+  // Excel на Windows сохраняет CSV в UTF-16 или cp1251
+  try{t=new TextDecoder(b[0]===0xff&&b[1]===0xfe?"utf-16le":"utf-8",{fatal:true}).decode(b)}catch(e){t=new TextDecoder("windows-1251").decode(b)}
+  if(V.v!=="import")return;V.txt=t;V.title=V.title||f.name.replace(/\.[^.]+$/,"");impParse();render()}
+function editView(){
+  const r=(x,i)=>`<div class="erow"><span class="n">${i+1}</span><label>По-немецки<input data-a-input="er" data-i="${i}" data-k="t" value="${esc(x.t)}" lang="de" autocapitalize="off" aria-label="По-немецки ${i+1}"></label><label>Перевод<input data-a-input="er" data-i="${i}" data-k="d" value="${esc(x.d)}" aria-label="Перевод ${i+1}"></label><label class="en">Пояснение<input data-a-input="er" data-i="${i}" data-k="n" value="${esc((x.n||"").replace(/\n/g," | "))}" placeholder="Plural: die Hunde | Пример." aria-label="Пояснение ${i+1}"></label><button data-a="edel" data-i="${i}" aria-label="Удалить карточку ${i+1}">${I.trash}</button></div>`;
+  return`${top(V.id?"Редактировать набор":"Новый набор",V.id?"set":"sets")}</div>
+  <div class="ed"><input class="title" data-a-input="etitle" value="${esc(V.title)}" placeholder="Название набора" aria-label="Название набора">
+  <button class="btn ghost" data-a="eimp">${I.imp}Вставить списком</button>
+  ${V.rows.map(r).join("")}
+  <button class="btn ghost big" data-a="erow">${I.plus}Добавить карточку</button>
+  ${V.id?`<button class="btn ghost danger" data-a="edelset">Удалить набор</button>`:""}
+  <div class="sticky"><button class="btn co big" data-a="esave">${V.id?"Сохранить":"Создать набор"}</button></div></div>`}
+function saveEdit(){const rows=V.rows.filter(r=>r.t.trim()&&r.d.trim()),nn=r=>{const n=(r.n||"").split(/\s*[|\n]\s*/).filter(Boolean).join("\n");return n===(NOTES[r.id]||"")?{}:{n}};if(!rows.length)return toast("Добавь хотя бы одну карточку");
+  const title=V.title.trim()||"Набор без названия";let s=V.id&&setOf(V.id);
+  if(s){const old=Object.fromEntries(s.cards.map(c=>[c.id,c]));s.title=title;s.cards=rows.map(r=>({...(old[r.id]||{lv:0,st:false}),n:undefined,id:r.id,t:r.t.trim(),d:r.d.trim(),...nn(r)}))}
+  else{s={id:uid(),title,at:Date.now(),cards:rows.map(r=>({id:r.id,t:r.t.trim(),d:r.d.trim(),lv:0,st:false,...nn(r)}))};DB.sets.unshift(s)}
+  if(!VIRT[s.id])DB.last=s.id;save();toast("Сохранено");go("set",{id:s.id})}
+
+// ================= SETTINGS =================
+// голос для своих слов: слова сайта уже озвучены, для остальных движок качается по кнопке
+const voiceBox=()=>`<div class="vbox" role="status">${voice.state==="on"?`<p class="muted">Скачан. Озвучивает любые новые слова.</p><button class="btn ghost" data-a="vdrop">Удалить голос</button>`
+  :voice.state==="load"?`<p class="muted">${voice.pct<99?`Скачиваю голос: ${voice.pct}%`:"Готовлю голос…"}</p><div class="pbar"><i style="width:${voice.pct}%"></i></div>`
+  :`<p class="muted">${voice.err?"Не получилось скачать. Проверь интернет и попробуй ещё раз.":`Слова сайта уже озвучены. Чтобы твои слова звучали так же хорошо, скачай голос: один раз, около ${VOICE_MB} МБ, лучше по Wi-Fi.`}</p><button class="btn ghost" data-a="vget">Скачать голос</button>`}</div>`;
+const voiceOffer=cs=>voice.can&&voice.state!=="on"&&cs.some(c=>!hasClip(c.t))?`<div class="card voff" ${voice.known?"":"hidden"}><h2>Озвучка твоих слов</h2>${voiceBox()}</div>`:"";
+let wasLoad=false;
+onVoice(()=>{document.querySelectorAll(".voff").forEach(x=>{x.hidden=voice.state==="on"});document.querySelectorAll(".vbox").forEach(x=>{x.outerHTML=voiceBox()});if(voice.state==="on"&&wasLoad)toast("Голос готов");wasLoad=voice.state==="load"});
+// ================= АККАУНТ =================
+const accState=()=>`<p class="muted accs" role="status">${{sync:"Сохраняю…",ok:"Всё сохранено в аккаунте.",err:"Нет связи. Сохраню, как только появится интернет."}[cloud.state]||""}</p>`;
+const accModal=()=>`<div class="ov" data-a="close"><div class="modal" role="dialog" aria-label="Аккаунт">${cloud.me?`<h2>Аккаунт</h2><p class="accm">${esc(cloud.me.login)}</p>${accState()}<button class="btn ghost" data-a="logout">Выйти</button>`
+ :`<h2>${V.reg?"Новый аккаунт":"Вход"}</h2><div class="setg two"><button data-a="accm" data-v="" aria-pressed="${!V.reg}">Войти</button><button data-a="accm" data-v="1" aria-pressed="${!!V.reg}">Создать</button></div>
+  <form data-a-submit="login" class="accf"><label>Логин<input class="inp" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="64" required value="${esc(V.mail||"")}"></label>
+  <label>Пароль<input class="inp" name="password" type="password" autocomplete="${V.reg?"new-password":"current-password"}" ${V.reg?'minlength="8"':""} required></label>${V.reg?`<p class="muted">Не меньше 8 символов. Запиши его: восстановить через сайт пока нельзя.</p>`:""}
+  <p class="accerr" role="alert"></p><button class="btn co big">${V.reg?"Создать аккаунт":"Войти"}</button></form><p class="muted">Слова и прогресс из этого браузера перейдут в аккаунт.</p>`}
+ <button class="btn ghost" data-a="closeb">Закрыть</button></div></div>`;
+function settingsModal(){return`<div class="ov" data-a="close"><div class="modal" role="dialog" aria-label="Настройки"><h2>Тема</h2><div class="setg">${[["","Как в системе"],["light","Светлая"],["dark","Тёмная"]].map(([v,n])=>`<button data-a="theme" data-v="${v}" aria-pressed="${(DB.prefs.theme||"")===v}">${n}</button>`).join("")}</div><hr><h2>Цель на день</h2><div class="setg">${[100,200,400].map(x=>`<button data-a="goal" data-v="${x}" aria-pressed="${goal()===x}">${x}</button>`).join("")}</div><p class="muted">Столько очков в день хочешь набирать.</p>${voice.can?`<hr><h2>Голос для своих слов</h2>${voiceBox()}`:""}<hr><h2>Резервная копия</h2>
+ <p class="muted">${cloud.me?"Наборы и прогресс сохраняются в аккаунте. Копия пригодится, если захочешь вернуться назад.":"Наборы и прогресс хранятся только в этом браузере. Скопируй копию, чтобы не потерять их или перенести на другое устройство."}</p>
+ <textarea readonly id="bk">${esc(JSON.stringify(DB))}</textarea><button class="btn" data-a="copy">Скопировать копию</button>
+ <hr><b>Восстановить из копии</b><textarea id="rs" placeholder="Вставь сюда скопированную копию"></textarea><button class="btn ghost" data-a="restore">Восстановить</button>
+ <hr><button class="btn ghost danger" data-a="resetp">Сбросить прогресс, очки и награды</button><button class="btn co" data-a="closeb">Готово</button></div></div>`}
+
+// ================= АДРЕСА =================
+// у каждого экрана свой адрес; эти же пути перечислены в nuxt.config.ts, чтобы хостинг отдавал их как страницы
+const PATHS={home:"/",games:"/games",sets:"/words",aw:"/awards",set:"/set",edit:"/edit",import:"/import",run:"/play",flash:"/play",cards:"/cards",learn:"/learn",test:"/test",match:"/match",write:"/write"};
+const here=()=>(location.pathname.replace(/(index\.html)?\/*$/,"")||"/")+location.search;
+const urlOf=()=>{const q=new URLSearchParams();if(V.id)q.set("set",V.id);if(V.v==="set"&&V.f&&V.f!=="all")q.set("show",V.f);
+  if(V.v==="run"||V.v==="flash"){q.set("game",V.v==="flash"?"flash":V.kind);q.set("from",V.from)}return PATHS[V.v]+(q.size?"?"+q:"")};
+let shown="",at="";
+function syncUrl(){const u=urlOf();document.title=({games:"Игры",sets:"Слова",aw:"Награды",import:"Импорт",edit:"Редактор"}[V.v]||V.id&&setOf(V.id)?.title||"Немецкие слова")+" — Wortschatz";
+  // из игры или упражнения «Назад» ведёт к разделу, а не в уже закрытый раунд
+  if(u!==here())history[isTab(shown)||shown==="set"&&V.v!=="set"?"pushState":"replaceState"](null,"",u);shown=V.v;at=u}
+function openUrl(){clearInterval(timer);NEWS=[];const q=new URLSearchParams(location.search),id=q.get("set"),v=Object.keys(PATHS).find(k=>PATHS[k]===here().split("?")[0])||"home",g=q.get("game");V={v:"home"};
+  if(v==="import")return openImport();if(v==="edit"&&!id)return openEditor(null);
+  if(isTab(v)||!id||!setOf(id))return go(isTab(v)?v:"home");
+  if(v==="set")return go("set",{id,f:q.get("show")||undefined});if(v==="edit")return VIRT[id]?go("set",{id}):openEditor(id);
+  if(v==="run"){if(g==="flash")startFlash(id,q.get("from"));else if(g==="train"||Object.hasOwn(GAMES,g))startRun(id,g,q.get("from"));if(V.v==="home")go("set",{id});return}
+  if(!setOf(id).cards.length)return go("set",{id});
+  H.mode({dataset:{id,m:v}})}
+// обновление страницы: экран со всем вводом и местом в игре лежит в sessionStorage вкладки
+const SNAP="wortschatz-view";
+const snap=()=>{try{sessionStorage.setItem(SNAP,JSON.stringify({u:here(),V:{...V,modal:0},NEWS,y:scrollY}))}catch(e){}};
+function boot(){shown="";try{const s=JSON.parse(sessionStorage.getItem(SNAP));
+    if(s&&s.u===here()&&(!s.V.id||setOf(s.V.id))){V=s.V;NEWS=s.NEWS;shown=V.v;render();if(V.v==="flash"&&!V.end)tickFlash();if(V.v==="match"&&V.tiles&&!V.end)tickMatch();scrollTo(0,s.y);return}
+  }catch(e){}
+  openUrl()}
+addEventListener("pagehide",snap);document.addEventListener("visibilitychange",()=>{if(document.hidden)snap()});
+// после закрытой игры в истории два одинаковых адреса подряд, лишний пропускаем
+addEventListener("popstate",()=>{if(here()===at)return history.back();shown=Object.keys(PATHS).find(k=>PATHS[k]===here().split("?")[0])||"home";openUrl()});
+
+// ================= RENDER & EVENTS =================
+function render(){const v=V.v;syncUrl();document.documentElement.dataset.theme=DB.prefs.theme||"";
+  app.innerHTML=isTab(v)?home():v==="set"?setPage():v==="cards"?cardsView():v==="learn"?learnView():v==="test"?testView():v==="match"?matchView():v==="write"?writeView():v==="edit"?editView():v==="import"?importView():v==="run"?runView():v==="flash"?flashView():home();
+  document.body.classList.toggle("play",v==="run"&&!!V.q.length||v==="flash"&&!V.end||["cards","learn","write"].includes(v)||v==="match"&&!!V.tiles&&!V.end);document.body.classList.toggle("wide",v==="import");document.body.classList.toggle("hasbar",isTab(v)||v==="set");fit();pop();
+  if(V.modal)app.insertAdjacentHTML("beforeend",V.modal==="acc"?accModal():settingsModal());
+  if(v==="cards")bindSwipe();
+  const f=app.querySelector("#lin,#win,#rin");if(f)setTimeout(()=>f.focus(),30)}
+const H={...RH,
+ mute:()=>{DB.prefs.mute=!DB.prefs.mute;save();render();sfx("ok")},theme:e=>{DB.prefs.theme=e.dataset.v;save();const y=scrollY;render();scrollTo(0,y)},goal:e=>{DB.prefs.goal=+e.dataset.v;save();render()},
+ nav:e=>{clearInterval(timer);NEWS=[];const id=V.id;e.dataset.to==="set"&&id?go("set",{id}):go(isTab(e.dataset.to)?e.dataset.to:"home")},tab:(e,ev)=>{if(ev.metaKey||ev.ctrlKey)return;ev.preventDefault();NEWS=[];sfx("tap");go(e.dataset.to)},
+ wd:()=>{V.wd=1;const y=scrollY;render();scrollTo(0,y);speak(cardBy(DB.plan.w).t)},
+ smart:e=>go("set",{id:"all",f:e.dataset.f}),
+ open:e=>go("set",{id:e.dataset.id}),
+ filt:e=>{V.f=e.dataset.f;V.n=30;const y=scrollY;render();scrollTo(0,y)},more:()=>{V.n=(V.n||30)+30;$("#terms").innerHTML=V.v==="sets"?setsBody():termList(pickList())},
+ mode:e=>{const id=e.dataset.id,m=e.dataset.m;if(!VIRT[id])DB.last=id;save();if(m==="cards")startCards(id);else if(m==="learn")startLearn(id);else if(m==="test")go("test",{id});else if(m==="match")go("match",{id});else startWrite(id);window.scrollTo(0,0)},
+ say:e=>speak(e.dataset.t),
+ star:e=>{for(const s of DB.sets){const c=s.cards.find(x=>x.id===e.dataset.c);if(c)c.st=!c.st}save();const y=scrollY;render();scrollTo(0,y)},
+ fc:e=>fcAnswer(e.dataset.k==="1"),
+ fcUndo:()=>{const h=V.hist.pop();if(!h)return;const c=setOf(V.id).cards.find(x=>x.id===h.id);for(const k of REP)if(h.old[k]===undefined)delete c[k];else c[k]=h.old[k];twins(c);(h.know?V.k:V.l).pop();V.i--;V.flip=false;save();render()},
+ cardsAgain:()=>startCards(V.id,V.l.slice()),
+ pref:e=>{const p=e.dataset.p;DB.prefs[p]=!DB.prefs[p];save();startCards(V.id)},
+ dir:()=>{DB.prefs.dir=DB.prefs.dir==="td"?"dt":"td";save();if(V.v==="cards")startCards(V.id);else if(V.v==="learn"){V.ans=null;nextLearn()}else{V.ans=null;render()}},
+ lmc:e=>learnAnswer(e.dataset.o===V.q.id,{pick:e.dataset.o}),
+ lskip:()=>learnAnswer(false,{}),
+ lover:()=>{const c=setOf(V.id).cards.find(x=>x.id===V.q.id);V.stage[c.id]++;V.stage[c.id]=2;rep(c,true);c.lv=2;twins(c);V.ans={ok:true};save();render()},
+ lnext:()=>nextLearn(),
+ learnReset:()=>{for(const id of Object.keys(V.stage))V.stage[id]=0;nextLearn()},
+ tstart:()=>makeTest(),tnew:()=>{V.qs=null;render()},
+ tans:e=>{V.ans[+e.dataset.i]=e.dataset.v;render()},
+ tcheck:()=>{const s=setOf(V.id);V.done=true;gain(V.qs.filter((q,i)=>grade(q,V.ans[i])).length*4);sfx("up");V.qs.forEach((q,i)=>{if(!grade(q,V.ans[i])){rep(s.cards.find(x=>x.id===q.id),false)}else if(q.t==="wr")rep(s.cards.find(x=>x.id===q.id),true)});if(!VIRT[s.id])DB.last=s.id;save();render();window.scrollTo(0,0)},
+ mstart:()=>startMatch(),tile:e=>tile(e.dataset.k),
+ wskip:()=>{V.ans={ok:false};const c=setOf(V.id).cards.find(x=>x.id===V.order[V.i]);rep(c,false);save();render();setTimeout(()=>$("#wnext")?.focus(),30)},
+ wnext:()=>{V.i++;V.ans=null;render()},
+ new:()=>openEditor(null),import:()=>openImport(),edit:e=>openEditor(e.dataset.id),
+ eimp:()=>openImport(V),iback:()=>{if(V.ed){V=V.ed;render()}else go("sets")},
+ ipaste:async()=>{try{const t=await navigator.clipboard.readText();if(!t.trim())return toast("Буфер пуст");if(V.v!=="import")return;V.txt=t;impParse();render()}catch(e){toast("Браузер не дал доступ, вставь вручную");$("textarea")?.focus()}},
+ idel:e=>{V.rows.splice(+e.dataset.i,1);impFresh()},iswap:()=>{for(const x of V.rows)[x.t,x.d]=[x.d,x.t];impFresh()},
+ iadd:()=>{impCheck();const g=V.good.map(x=>({id:uid(),t:x.t.trim(),d:x.d.trim(),...(x.n?{n:x.n}:{})}));if(!g.length)return;
+   if(V.ed){V=V.ed;V.rows=V.rows.filter(r=>r.t.trim()||r.d.trim()).concat(g.map(x=>({n:"",...x})));toast("Добавлено, не забудь сохранить");return render()}
+   const cs=g.map(x=>({...x,lv:0,st:false}));let s=V.to!=="new"&&setOf(V.to);
+   if(s)s.cards.push(...cs);else{s={id:uid(),title:V.title.trim()||"Импорт "+new Date().toLocaleDateString("ru",{day:"numeric",month:"long"}),at:Date.now(),cards:cs};DB.sets.unshift(s)}
+   DB.last=s.id;save();toast(`Добавлено: ${cs.length}`);go("set",{id:s.id})},
+ erow:()=>{V.rows.push({id:uid(),t:"",d:""});render();const ins=app.querySelectorAll(".erow input");ins[ins.length-2]?.focus()},
+ edel:e=>{V.rows.splice(+e.dataset.i,1);render()},
+ esave:()=>saveEdit(),
+ edelset:e=>{if(e.dataset.sure!=="1"){e.dataset.sure="1";e.textContent="Нажми ещё раз, чтобы удалить";return}
+   DB.sets=DB.sets.filter(s=>s.id!==V.id);save();go("sets")},
+ acc:()=>{V.modal="acc";V.reg=0;render()},accm:e=>{V.mail=$(".accf [name=login]").value;V.reg=+e.dataset.v;render()},
+ logout:async e=>{const sure=e.dataset.sure==="1";e.disabled=true;if(!await logout(sure)){e.disabled=false;e.dataset.sure="1";e.textContent="Не сохранено. Всё равно выйти?"}},
+ vget:()=>getVoice(),vdrop:()=>dropVoice(),settings:()=>{V.modal=1;render()},closeb:()=>{V.modal=0;render()},close:(e,ev)=>{if(ev.target===e){V.modal=0;render()}},
+ copy:()=>{navigator.clipboard?.writeText($("#bk").value).then(()=>toast("Скопировано"),()=>{$("#bk").select();toast("Выдели и скопируй вручную")})},
+ restore:()=>{try{const s=JSON.parse($("#rs").value);if(!Array.isArray(s.sets))throw 0;DB={...DB,xp:null,aw:null,...s};seed();setup();save();V={v:"home"};toast("Восстановлено");render()}catch(e){toast("Это не похоже на копию")}},
+ resetp:e=>{if(e.dataset.sure!=="1"){e.dataset.sure="1";e.textContent="Нажми ещё раз для сброса";return}DB.sets.forEach(s=>s.cards.forEach(c=>{c.lv=0;delete c.bx;delete c.due;delete c.er}));DB.best={};DB.log={};DB.xp=0;DB.xpd={};DB.aw={};DB.st=null;DB.plan=null;DB.gs={};setup();save();V.modal=0;toast("Прогресс сброшен");render()}};
+document.addEventListener("click",ev=>{const e=ev.target.closest("[data-a]");if(!e||!app.contains(e))return;const f=H[e.dataset.a];if(f){if(e.dataset.a!=="close")ev.stopPropagation();f(e,ev)}});
+document.addEventListener("submit",ev=>{const f=ev.target.closest("[data-a-submit]");if(!f)return;ev.preventDefault();const k=f.dataset.aSubmit;
+  if(k==="login"){const b=f.querySelector(".btn"),say=f.querySelector(".accerr"),mail=f.elements.login.value.trim();if(b.disabled)return;b.disabled=true;say.textContent="";
+    login(mail,f.elements.password.value,!!V.reg).then(m=>{b.disabled=false;say.textContent=m});return}
+  if(k==="lwr"){const v=$("#lin").value;if(!v.trim())return;const c=setOf(V.id).cards.find(x=>x.id===V.q.id);learnAnswer(isRight(v,A(c)),{given:v})}
+  if(k==="rtype"){const v=$("#rin").value;if(!v.trim())return;const x=checkType(v,cardBy(V.q[0].id));if(x.alt)return toast("Тоже подходит, но загадано другое слово");answerRun(x.ok,{given:v,msg:x.msg})}
+  if(k==="wgo"){const v=$("#win").value;if(!v.trim())return;const c=setOf(V.id).cards.find(x=>x.id===V.order[V.i]);const ok=isRight(v,A(c));V.ans={ok,given:v};if(ok){V.ok++;gain(isDue(c)?15:8)}sfx(ok?"ok":"no");rep(c,ok);
+    if(DB.prefs.dir==="dt")speak(c.t);save();render();setTimeout(()=>$("#wnext")?.focus(),30)}});
+document.addEventListener("input",ev=>{const e=ev.target,k=e.dataset.aInput;if(!k)return;
+  if(k==="er")V.rows[+e.dataset.i][e.dataset.k]=e.value;if(k==="etitle")V.title=e.value;if(k==="srch"){V.qs2=e.value;V.n=30;$("#terms").innerHTML=V.v==="sets"?setsBody():termList(pickList())}if(k==="twr")V.ans[+e.dataset.i]=e.value;
+  if(k==="etxt"){V.txt=e.value;impParse();impFresh()}if(k==="ir"){V.rows[+e.dataset.i][e.dataset.k]=e.value;impFoot()}});
+document.addEventListener("change",ev=>{const e=ev.target,k=e.dataset.aChange;if(!k)return;
+  if(k==="tn")V.o.n=+e.value;if(k==="tt")V.o[e.dataset.k]=e.checked;if(k==="ifile")readFile(e.files[0]);if(k==="isep"){V.sep=e.value;impParse();impFresh()}if(k==="iskip"){V.skip=e.checked;impFresh()}if(k==="ito"){V.to=e.value;render()}});
+for(const n of ["dragover","drop"])document.addEventListener(n,ev=>{if(V.v!=="import"||!ev.dataTransfer?.types.includes("Files"))return;ev.preventDefault();if(n==="drop")readFile(ev.dataTransfer.files[0])});
+document.addEventListener("keydown",ev=>{
+  if(ev.key==="Escape"&&V.modal){V.modal=0;return render()}
+  if(V.modal||ev.ctrlKey||ev.metaKey||ev.altKey||ev.target.matches("input,textarea,select"))return;
+  if(V.v==="flash"&&!V.end&&!ev.repeat&&/^Arrow(Left|Right)$/.test(ev.key))app.querySelector(`[data-a=ffl][data-o="${ev.key==="ArrowRight"?1:0}"]`)?.click();
+  if(V.v==="run"&&V.q[0]&&!V.ans){
+    if(V.q[0].t==="art"&&/^[1-3]$/.test(ev.key))app.querySelectorAll(".arts .opt")[ev.key-1]?.click();
+    // «Собери слово»: буквы с клавиатуры, a/o/u/s подходят и для ä/ö/ü/ß
+    if(V.q[0].t==="build"){const k=ev.key.toLowerCase(),free=[...app.querySelectorAll(".tl button:not(:disabled)")],base={ä:"a",ö:"o",ü:"u",ß:"s"};
+      if(k==="backspace"){V.use.pop();render()}else(free.find(x=>x.textContent===k)||free.find(x=>base[x.textContent]===k))?.click()}}
+  if(V.v==="cards"&&V.i<V.order.length){if(ev.key===" "){ev.preventDefault();V.flip=!V.flip;$("#fc")?.classList.toggle("flip",V.flip)}if(ev.key==="ArrowRight")fcAnswer(true);if(ev.key==="ArrowLeft")fcAnswer(false)}
+  if(V.v==="run"&&V.q[0]&&!V.ans&&/^(mc|hear|cloze|plural)$/.test(V.q[0].t)&&/^[1-4]$/.test(ev.key))app.querySelectorAll(".opts .opt")[+ev.key-1]?.click();
+  if(V.v==="learn"&&V.q&&!V.ans&&V.q.type==="mc"&&/^[1-4]$/.test(ev.key)){const o=V.q.opts[+ev.key-1];if(o)learnAnswer(o===V.q.id,{pick:o})}});
+setup();store();boot();
+// облако: что отдать, куда положить и когда можно перерисовать экран
+const calm=()=>isTab(V.v)||V.v==="set";
+start({get:()=>DB,idle:calm,
+  set:d=>{DB=d||fresh();seed();setup();store();if(calm()){const y=scrollY,m=V.modal;if(V.id&&!setOf(V.id))V={v:"sets",modal:m};if(m!==1)render();scrollTo(0,y)}},
+  changed:full=>{if(full&&(calm()||V.modal==="acc")){const y=scrollY;render();scrollTo(0,y)}else document.querySelectorAll(".accs").forEach(x=>{x.outerHTML=accState()})}});
+
+// другая вкладка сохранила прогресс: берём его, чтобы не затереть старым
+addEventListener("storage",e=>{if(e.key!==KEY||!e.newValue)return;DB=JSON.parse(e.newValue);if((isTab(V.v)||V.v==="set")&&!V.modal)render();else if(V.id&&!setOf(V.id))go("home")});
+// просим браузер не чистить прогресс при нехватке места
+navigator.storage?.persist?.().catch(()=>{});
+// слушатели висят на document, поэтому при правке кода перезагружаем страницу целиком
+if(import.meta.hot)import.meta.hot.accept(()=>location.reload());
