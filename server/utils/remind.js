@@ -1,3 +1,4 @@
+import { uniq } from '../../shared/logic.js'
 // Что и когда напомнить. День считается так же, как в app/game/main.js: по местному календарю человека
 export function local(tz, now) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', hourCycle: 'h23' }).formatToParts(now).map(x => [x.type, +x.value]))
@@ -7,9 +8,7 @@ const words = n => { const m = n % 10, h = n % 100; return n + ' ' + (m === 1 &&
 // "" если сегодня уже занимался или учить нечего
 export function message(data, day) {
   if (data?.log?.[day]) return ''
-  const cards = new Map()
-  for (const s of data?.sets ?? []) for (const c of s.cards ?? []) cards.set(c.t, c)
-  const all = [...cards.values()], isNew = c => c.lv === 0 && c.bx == null
+  const all = uniq((data?.sets ?? []).flatMap(s => s.cards ?? [])), isNew = c => c.lv === 0 && c.bx == null
   const due = all.filter(c => !isNew(c) && (c.due ?? 0) <= day).length, fresh = Math.min(5, all.filter(isNew).length)
   let run = 0
   while (data?.log?.[day - 1 - run]) run++

@@ -2,10 +2,8 @@
 // piper_phonemize переводит текст в звуки речи, onnxruntime делает из них запись.
 import * as ort from "onnxruntime-web/wasm";
 import createPhonemize from "@diffusionstudio/piper-wasm/build/piper_phonemize.js";
-import phonWasm from "@diffusionstudio/piper-wasm/build/piper_phonemize.wasm?url";
-import phonData from "@diffusionstudio/piper-wasm/build/piper_phonemize.data?url";
-import ortWasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
-import {MODEL,CACHE} from "./clips.js";
+import {CACHE} from "./clips.js";
+import {FILES} from "./voicefiles.js";
 
 ort.env.wasm.numThreads=1;
 // один раз из сети, дальше из хранилища браузера; недокачанное не сохраняется
@@ -18,7 +16,7 @@ async function load(url,onPart){const box=await caches.open(CACHE),hit=await box
 
 let ready;
 const init=()=>ready??=(async()=>{const g=[0,0,0],part=i=>n=>{g[i]=n;postMessage({got:g[0]+g[1]+g[2]})};
-  const [cfg,model,wasm,data,rt]=await Promise.all([load(MODEL+".json"),load(MODEL,part(0)),load(phonWasm),load(phonData,part(1)),load(ortWasm,part(2))]);
+  const [cfg,model,wasm,data,rt]=await Promise.all(FILES.map((f,i)=>load(f,{1:part(0),3:part(1),4:part(2)}[i])));
   ort.env.wasm.wasmBinary=rt;
   const session=await ort.InferenceSession.create(model,{executionProviders:["wasm"]});
   return{cfg:JSON.parse(new TextDecoder().decode(cfg)),session,wasm:URL.createObjectURL(new Blob([wasm],{type:"application/wasm"})),data:URL.createObjectURL(new Blob([data]))}})().catch(e=>{ready=null;throw e});

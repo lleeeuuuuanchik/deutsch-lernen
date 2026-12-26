@@ -1,8 +1,9 @@
 import {api,cloud} from "./cloud.js";
+import {ls} from "./ls.js";
 // Сайт как приложение: установка, работа без интернета, напоминания.
 const nav=globalThis.navigator,KEY="wortschatz-remind";
 export const phone={app:matchMedia("(display-mode:standalone)").matches||nav.standalone===true,ios:/iPhone|iPad|iPod/.test(nav.userAgent)||nav.platform==="MacIntel"&&nav.maxTouchPoints>1,ask:null,
-  push:"serviceWorker" in nav&&"PushManager" in window&&"Notification" in window,hour:+(localStorage.getItem(KEY)??-1),busy:false,err:""};
+  push:"serviceWorker" in nav&&"PushManager" in window&&"Notification" in window,hour:+(ls.get(KEY)??-1),busy:false,err:""};
 let tell=()=>{};
 // want: что скачать заранее, {app:[адреса],voice:[адреса]}
 export function startPhone(changed,want){tell=changed;
@@ -25,8 +26,8 @@ export async function remindAt(hour){if(phone.busy)return;phone.busy=true;phone.
     if(hour<0){if(old){await api("push",{method:"DELETE",body:{endpoint:old.endpoint}});await old.unsubscribe()}}
     else{const sub=old||await within(m.subscribe({userVisibleOnly:true,applicationServerKey:bin((await api("push")).key)}),20000);
       const r=await api("push",{method:"PUT",body:{sub:sub.toJSON(),hour,tz:Intl.DateTimeFormat().resolvedOptions().timeZone}});if(!r.ok)throw{say:"Служба уведомлений не ответила, попробуй ещё раз"}}
-    phone.hour=hour;hour<0?localStorage.removeItem(KEY):localStorage.setItem(KEY,hour)}
+    phone.hour=hour;hour<0?ls.del(KEY):ls.set(KEY,hour)}
   catch(e){console.warn("push",e.say||e.message);phone.err=e.say||"Не получилось включить. Проверь интернет"}
   phone.busy=false;tell()}
 // вышел из аккаунта: напоминать больше некому
-export async function forget(){localStorage.removeItem(KEY);phone.hour=-1;try{await(await(await nav.serviceWorker?.getRegistration())?.pushManager.getSubscription())?.unsubscribe()}catch(e){}}
+export async function forget(){ls.del(KEY);phone.hour=-1;try{await(await(await nav.serviceWorker?.getRegistration())?.pushManager.getSubscription())?.unsubscribe()}catch(e){}}

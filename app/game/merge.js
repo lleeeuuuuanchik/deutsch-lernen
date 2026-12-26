@@ -20,6 +20,8 @@ export function merge(base,l,r){if(!base)l=prune(l,r);
       if(X===undefined||Y===undefined){if(X===undefined&&Y===undefined||b[k]!==undefined)continue;o[k]=X??Y}else o[k]=one(b[k],X,Y,k)}return o};
   // счётчик: складываем прибавки. Без base неизвестно, что общее, поэтому берём больший и не удваиваем
   const sum=(b,x,y)=>base?Math.max(0,(x||0)+(y||0)-(b||0)):Math.max(x||0,y||0);
+  // счётчики по дням: пропавший день это ноль. Поэтому после сброса на одном устройстве остаётся только то, что набрано на другом
+  const tally=(b,x,y)=>{const o={};for(const k of new Set([...Object.keys(x||{}),...Object.keys(y||{})])){const n=sum(b?.[k],x?.[k],y?.[k]);if(n)o[k]=n}return o};
   // списки с id; новое из другого устройства: наборы в начало, карточки в конец
   const list=(b,x,y,one,front)=>{const by=a=>Object.fromEntries((a||[]).map(e=>[e.id,e])),m=map(by(b),by(x),by(y),one),first=newer(x,y)||[],has=new Set(first.map(e=>e.id));
     const head=first.filter(e=>m[e.id]).map(e=>m[e.id]),rest=(newer(y,x)||[]).filter(e=>m[e.id]&&!has.has(e.id)).map(e=>m[e.id]);return front?[...rest,...head]:[...head,...rest]};
@@ -28,7 +30,7 @@ export function merge(base,l,r){if(!base)l=prune(l,r);
   const card=(b,x,y)=>{const o=map(b,x,y,leaf);for(const k of REP)delete o[k];return Object.assign(o,pick(rep(b),rep(x),rep(y),base&&b?newer:(p,q)=>rank(p)>=rank(q)?p:q))};
   const set=(b,x,y)=>({...map(b,x,y,leaf),cards:list(b?.cards,x.cards,y.cards,card)});
   const RULES={sets:(b,x,y)=>list(b,x,y,set,true),seen:(b,x,y)=>({...x,...y}),prefs:(b,x,y)=>map(b,x,y,leaf),gs:(b,x,y)=>map(b,x,y,leaf),
-    xp:sum,xpd:(b,x,y)=>map(b,x,y,sum),log:(b,x,y)=>map(b,x,y,sum),
+    xp:sum,xpd:tally,log:tally,
     st:(b,x,y)=>map(b,x,y,(p,q,s,k)=>k==="combo"?pick(p,q,s,Math.max):sum(p,q,s)),
     best:(b,x,y)=>map(b,x,y,(p,q,s,k)=>pick(p,q,s,k.startsWith("flash:")?Math.max:Math.min)),
     aw:(b,x,y)=>map(b,x,y,(p,q,s)=>Math.min(q,s)),upd:(b,x,y)=>Math.max(x||0,y||0)};

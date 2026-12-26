@@ -21,7 +21,8 @@ export default defineNuxtConfig({
     '~/assets/main.css',
   ],
   // каждый экран и каждая тема становятся своей страницей, которую сразу читает поисковик
-  nitro: { prerender: { routes: [...SCREENS, ...CATALOG.map(packUrl), ...INDEX, '/sitemap.xml'] }, routeRules: { '/**': { headers: { 'x-content-type-options': 'nosniff', 'content-security-policy': FRAMES, 'referrer-policy': 'strict-origin-when-cross-origin' } }, '/img/**': { headers: { 'cache-control': 'public, max-age=604800' } }, '/voice/**': { headers: { 'cache-control': 'public, max-age=2592000' } }, '/sw.js': { headers: { 'cache-control': 'no-cache' } } } },
+  // общий с сайтом код из shared: без этого режим разработки ищет его не в той папке
+  nitro: { externals: { inline: [/\/shared\//] }, prerender: { routes: [...SCREENS, ...CATALOG.map(packUrl), ...INDEX, '/sitemap.xml'] }, routeRules: { '/catalog/leute': { redirect: { to: '/catalog/a1-leute', statusCode: 301 } }, '/catalog/beruf': { redirect: { to: '/catalog/a1-beruf', statusCode: 301 } }, '/**': { headers: { 'x-content-type-options': 'nosniff', 'content-security-policy': FRAMES, 'referrer-policy': 'strict-origin-when-cross-origin' } }, '/img/**': { headers: { 'cache-control': 'public, max-age=604800' } }, '/voice/**': { headers: { 'cache-control': 'public, max-age=2592000' } }, '/sw.js': { headers: { 'cache-control': 'no-cache' } } } },
   // голос для своих слов работает в отдельном потоке; движок сам подгружает свои файлы, поэтому Vite его не пересобирает
   vite: { worker: { format: 'es' }, optimizeDeps: { exclude: ['onnxruntime-web'], include: ['@diffusionstudio/piper-wasm/build/piper_phonemize.js'] } },
   app: {

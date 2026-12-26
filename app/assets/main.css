@@ -551,3 +551,14 @@ body.hasbar .cook{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px)}
 @media(max-width:639px){.pfs div{padding:14px}.pfs b{font-size:28px;letter-spacing:-.03em}}@media(max-width:399px){.pfs svg{display:none}}
 .pset .setg button{padding:0 4px}@media(max-width:359px),(min-width:900px) and (max-width:1099px){.pset .setg button{font-size:14px}}
 @media(min-width:900px) and (max-width:1099px){.pset{grid-template-columns:1fr}}
+/* формы слова в одну строку, на узком экране переносятся целиком */
+.pl{display:flex!important;flex-wrap:wrap;gap:0 14px}.pl i{font-style:normal}
+.pl .gv b{padding:1px 8px;border-radius:7px;color:#02212b;background:#cf9bff}
+/* таблицы глаголов */
+.vtab{padding:8px 0;overflow-x:auto}.vtab table{width:100%;border-collapse:collapse}.vtab th{padding:10px 12px;text-align:left;font-size:14px;font-weight:500;color:var(--soft);white-space:nowrap}.vtab td{padding:4px 12px;border-top:1px solid var(--line)}.vtab :is(th,td):first-child{padding-left:20px}.vtab :is(th,td):last-child{padding-right:20px}
+.vsay{--h:3px;min-height:40px;padding:0 12px;font-weight:600;white-space:nowrap;background:light-dark(#fff,#234654)!important}
+.rc-verben{--lip:#8a3a00;background:radial-gradient(80% 90% at 100% 0,#ffd9a8,#0000),linear-gradient(115deg,#b04a00,#d96a10)}.rc-rektion{--lip:#7a1846;background:radial-gradient(80% 90% at 100% 0,#ffc4e2,#0000),linear-gradient(115deg,#a3246c,#c93a88)}
+@media(max-width:767px){.vtab thead{display:none}.vtab :is(table,tbody){display:block}.vtab tr{display:flex;flex-wrap:wrap;gap:2px 14px;padding:12px 16px;border-top:1px solid var(--line)}.vtab tr:first-child{border:0}.vtab td{padding:0!important;border:0;min-width:0}.vtab td:has(>i){display:none}.vtab td:is(:first-child,:last-child),.gtab td{flex:0 0 100%}.vtab td:first-child{margin-bottom:6px}.vtab td:last-child{color:var(--soft)}.vtab:not(.gtab) td:nth-child(4){font-weight:500}}
+/* браузер не сохраняет */
+.lost{display:grid;gap:8px;margin:0 0 16px;padding:18px 20px;border:2px solid #d23350}.lost p{color:var(--soft)}.lost .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.chg{display:grid;gap:4px;margin:0;padding:0;list-style:none;font-size:17px}

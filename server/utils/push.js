@@ -26,11 +26,16 @@ export async function push(sub, title, text) {
     return false
   }
 }
+// Проверка раз в минуту. last: день, за который всё решено. wait: занято до этого времени, чтобы второй запуск не отправил то же самое.
+// Не дошло: через 10 минут попробуем снова, пока не кончился выбранный час
+const RETRY = 10 * 60e3
 export async function remind(now = Date.now(), send = push) {
+  const zones = new Map(), at = tz => zones.get(tz) ?? zones.set(tz, local(tz, now)).get(tz)
+  const take = db.prepare('update subs set wait=? where endpoint=? and last<>? and wait<=?'), done = db.prepare('update subs set last=?,wait=0 where endpoint=?')
   for (const s of db.prepare('select * from subs').all()) try {
-    const { day, hour } = local(s.tz, now)
-    if (hour !== s.hour || s.last === day || !db.prepare('update subs set last=? where endpoint=? and last<>?').run(day, s.endpoint, day).changes) continue
+    const { day, hour } = at(s.tz)
+    if (hour !== s.hour || s.last === day || !take.run(now + RETRY, s.endpoint, day, now).changes) continue
     const r = db.prepare('select data from saves where user_id=?').get(s.user_id), text = r && message(JSON.parse(r.data), day)
-    if (text) await send(s, 'Umlautik', text)
+    if (!text || await send(s, 'Umlautik', text)) done.run(day, s.endpoint)
   } catch (e) { console.error('remind', e.message) }
 }

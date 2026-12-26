@@ -1,7 +1,10 @@
 // Работа без интернета и уведомления. Регистрируется из app/game/phone.js только в собранном сайте.
-// ponytail: файлы прошлых сборок остаются в хранилище (около 0,5 МБ за выкладку), при нужде поменяй номер в APP
 const APP = 'wz-app-4', VOICE = 'wz-voice-1'
-const put = async (box, req, res) => { if (res.status === 200 && !res.redirected) await (await caches.open(box)).put(req, res.clone()); return res }
+const keep = async (box, req, res) => { if (res.status === 200 && !res.redirected) await (await caches.open(box)).put(req, res.clone()) }
+// хранилище переполнено: ответ из сети всё равно отдаём
+const put = async (box, req, res) => { try { await keep(box, req, res) } catch {} return res }
+// файлов сборки в одной версии около 15: оставляем две-три последние
+const BUILDS = 45
 
 self.addEventListener('install', e => e.waitUntil(caches.open(APP).then(c => c.add(new Request('/', { cache: 'reload' }))).then(() => self.skipWaiting())))
 self.addEventListener('activate', e => e.waitUntil((async () => {
@@ -11,13 +14,19 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 
 // страница присылает список того, что понадобится без интернета
 self.addEventListener('message', e => e.waitUntil((async () => {
+  let kept = true
   for (const [box, urls] of [[APP, e.data.app], [VOICE, e.data.voice]]) {
     const c = await caches.open(box), has = new Set((await c.keys()).map(r => new URL(r.url).pathname))
     const need = (urls || []).filter(u => !has.has(new URL(u, location).pathname))
     // по шесть сразу; обрыв не страшен, в следующий раз докачается остальное
-    await Promise.all(Array.from({ length: 6 }, async () => { for (let u; (u = need.shift());) try { await put(box, u, await fetch(u)) } catch { need.length = 0 } }))
+    await Promise.all(Array.from({ length: 6 }, async () => { for (let u; (u = need.shift());) try { const r = await fetch(u); if (!r.ok) kept = false; await keep(box, u, r) } catch { kept = false; need.length = 0 } }))
   }
-  e.source?.postMessage({ kept: true })
+  if (kept) {
+    // ключи идут от старых к новым, файлы открытой страницы не трогаем
+    const c = await caches.open(APP), now = new Set(e.data.app), old = (await c.keys()).filter(r => new URL(r.url).pathname.startsWith('/_nuxt/'))
+    for (const r of old.slice(0, Math.max(0, old.length - BUILDS))) if (!now.has(new URL(r.url).pathname)) await c.delete(r)
+  }
+  e.source?.postMessage({ kept })
 })()))
 
 // плеер просит звук кусками, а Safari без ответа 206 его не играет

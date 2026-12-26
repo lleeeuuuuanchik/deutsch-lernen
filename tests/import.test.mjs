@@ -27,3 +27,12 @@ test('третий столбец, одна строка, соседние ст�
   assert.deepEqual(one('to go, идти', 'comma'), ['to go', 'идти', ''])
   assert.deepEqual(parseWords(' \n\n'), [])
 })
+test('таблица с кавычками', () => {
+  const all = ['der Hund', 'собака', 'die Hunde']
+  for (const s of ['"der Hund"\t"собака"\t"die Hunde"', 'der Hund\tсобака\tdie Hunde', 'der Hund\t"собака"\t"die Hunde"', '"der Hund","собака","die Hunde"', '"der Hund";"собака";"die Hunde"']) assert.deepEqual(one(s), all, s)
+  for (const s of ['"der Hund"\t"собака"\t"die Hunde"', 'der Hund\tсобака\tdie Hunde']) assert.deepEqual(one(s, 'tab'), all, s)
+  assert.deepEqual(one('"der ""große"" Hund"\t"собака ""большая"""\t""'), ['der "große" Hund', 'собака "большая"', ''])
+  assert.deepEqual(one('"der Hund"\t"собака"\t'), ['der Hund', 'собака', '']); assert.deepEqual(one('"der Hund"\t"собака"'), ['der Hund', 'собака', ''])
+  assert.deepEqual(one('"der Hund","собака, пёс"'), ['der Hund', 'собака, пёс', '']); assert.deepEqual(one('"der Hund",собака, пёс'), ['der Hund', 'собака, пёс', ''])
+  assert.deepEqual(one('der Hund\t\tсобака', 'tab'), ['der Hund', 'собака', ''])
+})

@@ -1,6 +1,7 @@
 // Страницы для поиска: адреса, заголовки, описания и тексты. Одно и то же видят сервер (app.vue), сам сайт (main.js) и карта сайта.
 import {SEED} from "./words.js";
 import {CATALOG as PACKS} from "./catalog.js";
+import {genOf} from "./genitive.js";
 export const SITE="https://umlautik.ru";
 export const CATALOG=[SEED[0],...PACKS,...SEED.slice(1)];
 export const LEVELS={A1:"самое нужное",A2:"уверенная основа",B1:"свободнее"};
@@ -9,14 +10,15 @@ export const packBy=slug=>CATALOG.find(p=>slugOf(p)===slug);
 export const packUrl=p=>"/catalog/"+slugOf(p);
 export const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num=(n,a,b,c)=>{const m=n%10,h=n%100;return n+" "+(m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c)};
-const words=n=>num(n,"слово","слова","слов"),of=l=>CATALOG.filter(p=>p.level===l),total=ps=>ps.reduce((n,p)=>n+p.cards.length,0);
+const words=n=>num(n,"слово","слова","слов"),of=l=>CATALOG.filter(p=>p.level===l),total=ps=>new Set(ps.flatMap(p=>p.cards.map(c=>c[1]))).size;
+// частые глаголы есть в нескольких темах, считаем их один раз
 const ALL=total(CATALOG);
 // наборы без ясной темы открываются, но в поиск не идут
 const HIDE=["seed-irma","seed-aufgaben"];
 // первые слова темы для описания, пока помещаются
 const some=cs=>{let t="";for(const c of cs){const x=`${c[1]} (${c[2].split(/[,;]/)[0]})`;if(t&&(t+x).length>110)break;t+=(t&&", ")+x}return t};
-const NAME={"seed-start":"Первые немецкие слова","seed-dativ":"Предлоги с Dativ в немецком","seed-dativ-ex":"Предлоги с Dativ: примеры предложений","seed-familie":"Семья и частые глаголы на немецком","seed-beruf":"Профессия, питомцы и внешность на немецком"};
-const nameOf=p=>NAME[p.id]||p.title+" на немецком";
+const NAME={"seed-start":"Первые немецкие слова","seed-dativ":"Предлоги с Dativ в немецком","seed-dativ-ex":"Предлоги с Dativ: примеры предложений","seed-familie":"Семья на немецком","a1-tiere":"Питомцы и другие животные на немецком","a1-leute":"Знакомство на немецком"};
+const nameOf=p=>NAME[p.id]||(/^st-ei|^st-[iea]/.test(p.id)?p.title.replace("Сильные","Сильные немецкие"):/^(st|gov)-/.test(p.id)?p.title.replace(/^Глаголы/,"Немецкие глаголы").replace("Неправильные","Неправильные немецкие"):"")||p.title+" на немецком";
 
 const FAQ=[
  ["Сколько стоит?","Нисколько. Все темы, игры и озвучка бесплатные, рекламы нет."],
@@ -105,6 +107,23 @@ export const RULES={
  ${part("Слияния")}<div class="card abt"><ul><li>bei + dem = <b>beim</b>: beim Arzt, у врача</li><li>von + dem = <b>vom</b>: vom Bahnhof, с вокзала</li><li>zu + dem = <b>zum</b>, zu + der = <b>zur</b>: zum Arzt, zur Arbeit</li></ul></div>
  ${part("Где чаще всего ошибаются")}<div class="card abt"><ul><li><b>nach</b> или <b>zu</b>? В город или страну без артикля: nach Berlin. К человеку, на работу, в учреждение: zum Arzt, zur Arbeit.</li><li><b>nach Hause</b> значит «домой», а <b>zu Hause</b> значит «дома».</li><li><b>aus</b> или <b>von</b>? Изнутри и откуда родом: aus dem Haus, aus Deutschland. От человека или места: von meiner Mutter, vom Bahnhof.</li><li>Предлоги <b>in, an, auf</b> и ещё шесть требуют Dativ только на вопрос «где?». На вопрос «куда?» после них стоит Akkusativ.</li></ul></div>${play("cloze","Вставь пропущенное слово")}
  <p class="tlinks"><a href="/catalog/dativ" data-a="pack" data-id="seed-dativ">Выучить предлоги карточками</a><a href="/catalog/dativ-ex" data-a="pack" data-id="seed-dativ-ex">Примеры предложений</a></p>`}};
+// таблицы собираются из тем verbs.js
+const packs=k=>CATALOG.filter(p=>p.id.startsWith(k)),forms=c=>c[3].split("\n")[0].match(/^(?:(e[rs] [^,]+), )?([^–]+) – (.+)$/);
+const say=t=>`<button class="vsay" data-a="say" data-t="${esc(t)}" lang="de">${esc(t)}</button>`;
+const more=k=>`<p class="tlinks">${packs(k).map(p=>`<a href="${packUrl(p)}" data-a="pack" data-id="${p.id}">${esc(p.title)}</a>`).join("")}</p>`;
+RULES.verben={name:"Сильные глаголы",sub:"таблица трёх форм",
+ title:"Сильные глаголы немецкого: таблица трёх форм с переводом | Umlautik",h1:"Сильные и неправильные глаголы: три формы",
+ desc:"Таблица сильных и неправильных немецких глаголов: инфинитив, Präteritum, Partizip II с hat или ist и er-форма. С переводом, озвучкой и группами по чередованию.",
+ html:()=>`<div class="card abt"><p>У глагола учат три формы: <b>fahren – fuhr – ist gefahren</b>. Вторая нужна для Präteritum, третья для Perfekt. У слабых глаголов всё по правилу: machen – machte – hat gemacht. У сильных меняется гласная, но не как попало, а по нескольким схемам. Поэтому учить их проще группами.</p><p>Глагол с <b>ist</b> обозначает движение или смену состояния: ist gefahren, ist eingeschlafen. Плюс исключения вроде sein и bleiben: ist gewesen, ist geblieben. Остальные обычно с <b>hat</b>. Нажми на глагол, чтобы его услышать.</p></div>
+ ${packs("st-").map(p=>`${part(esc(p.title))}<div class="card vtab"><table><thead><tr><th>Глагол</th><th>er, es</th><th>Präteritum</th><th>Partizip II</th><th>Перевод</th></tr></thead><tbody>${p.cards.map(c=>{const f=forms(c);return`<tr><td>${say(c[1])}</td><td lang="de">${f[1]?esc(f[1].slice(3)):`<i>–</i>`}</td><td lang="de">${esc(f[2])}</td><td lang="de">${esc(f[3])}</td><td>${esc(c[2])}</td></tr>`}).join("")}</tbody></table></div>`).join("")}
+ ${part("Учить карточками")}${more("st-")}`};
+RULES.rektion={name:"Управление глаголов",sub:"warten auf + Akk, helfen + Dat",
+ title:"Управление глаголов в немецком: таблица с предлогами | Umlautik",h1:"Управление глаголов в немецком",
+ desc:"Немецкие глаголы с предлогами: warten auf + Akkusativ, sich interessieren für, träumen von + Dativ. Таблица по предлогам с переводом, примерами и озвучкой.",
+ html:()=>{const by=Object.groupBy(packs("gov-").flatMap(p=>p.cards),c=>c[3].split("\n").at(-1)),keys=Object.keys(by).sort((a,b)=>a.localeCompare(b,"de"));
+  return`<div class="card abt"><p>Глагол сам решает, какой предлог и падеж после него. По-русски «ждать автобус», а по-немецки <b>warten auf den Bus</b>. Перевести предлог дословно не выйдет, поэтому учи глагол сразу с ним, как существительное с артиклем.</p><p>Про вещь спрашивают <b>Worauf</b> wartest du? и отвечают <b>darauf</b>. Про человека предлог остаётся отдельно: <b>Auf wen</b> wartest du? <b>Auf ihn</b>.</p></div>
+ ${keys.map(k=>`${part(esc(k.replace("Akk","Akkusativ").replace("Dat","Dativ").replace(/^\+ /,"Просто ")))}<div class="card vtab gtab"><table><thead><tr><th>Глагол</th><th>Перевод</th><th>Пример</th></tr></thead><tbody>${by[k].map(c=>`<tr><td>${say(c[1])}</td><td>${esc(c[2])}</td><td lang="de">${esc(c[3].split("\n")[1])}</td></tr>`).join("")}</tbody></table></div>`).join("")}
+ ${part("Учить карточками")}${more("gov-")}${play("cloze","Вставь нужный предлог")}`}};
 const ruleCards=(skip="")=>`<div class="rlist">${Object.entries(RULES).filter(([k])=>k!==skip).map(([k,r])=>`<a class="rc rc-${k}" href="/rules/${k}" data-a="rule" data-v="${k}"><b>${r.name}</b><span>${r.sub}</span></a>`).join("")}</div>`;
 
 // {title, desc, h1, crumbs, pack, level} или null: такой страницы нет в поиске
@@ -129,10 +148,10 @@ const why=(q,a)=>`<details class="why"><summary>${q}</summary><p>${a}</p></detai
 // текст внизу страницы, виден всем
 export function about(path){const m=metaOf(path);if(!m)return"";if(OWN[path])return OWN[path]();
  if(m.rule)return RULES[m.rule].html().replace(/([\s>])(-[a-zäöü]+)(?=[\s,.:;<])/g,'$1<span class="nw">$2</span>')+part("Другие правила")+ruleCards(m.rule);
- if(path==="/rules")return ruleCards()+`<div class="card abt"><p>Правил в немецком много, но для первых слов хватит трёх: какой артикль, как сказать «много» и что меняется после предлога. В каждом разделе есть примеры с озвучкой и игра, чтобы закрепить.</p></div>`;
+ if(path==="/rules")return ruleCards()+`<div class="card abt"><p>Правил в немецком много, поэтому здесь только то, без чего не собрать фразу: артикль, множественное число, предлоги и глаголы. Примеры можно послушать, а слова из правил выучить карточками.</p></div>`;
  if(path==="/level")return`<div class="card abt"><p>Тест показывает слово и пять ответов: четыре перевода и «Не знаю». Сначала идут шесть слов уровня A1. Узнал хотя бы четыре, тест перейдёт к A2, потом к B1. Слова каждый раз новые.</p><p>Проверяется только словарный запас. Грамматику, речь и понимание на слух он не измеряет, поэтому уровень примерный. Для официального сертификата нужен экзамен.</p></div>`;
  if(path==="/")return`<div class="sec"><h2>Как это работает</h2></div><div class="how">
-  <section class="h-num"><h3>${words(ALL)} по темам</h3><p>У каждого перевод, пример и озвучка, у существительных артикль и множественное число.</p><div class="hl">${Object.keys(LEVELS).map(l=>lvl(l,"Слова "+l)).join("")}</div></section>
+  <section class="h-num"><h3>${words(ALL)} по темам</h3><p>У каждого перевод, пример и озвучка, у существительных артикль, множественное число и родительный падеж.</p><div class="hl">${Object.keys(LEVELS).map(l=>lvl(l,"Слова "+l)).join("")}</div></section>
   <section class="h-art"><h3>Артикль видно по цвету</h3><p>Запоминаешь слово сразу с его родом.</p><div class="hc" lang="de"><span class="c-der"><b>der</b>Hund</span><span class="c-die"><b>die</b>Katze</span><span class="c-das"><b>das</b>Haus</span></div><div class="hl"><a href="/rules/der-die-das" data-a="rule" data-v="der-die-das">Как угадать артикль</a></div></section>
   <section class="h-rep"><h3>Повторение в нужный день</h3><p>Ответил верно, слово вернётся позже. Ошибся, вернётся сразу.</p><ol class="hd" aria-label="Через сколько дней вернётся слово">${[1,3,7,14,30,60].map((d,i)=>`<li style="--n:${i}"><b>${d}</b></li>`).join("")}</ol><small>дней до следующего повторения</small></section>
   <section class="h-game"><h3>Восемь игр вместо зубрёжки</h3><p>Артикли, слова на слух, сборка слов и фраз, гонка на 60 секунд.</p><div class="hl"><a href="/games" data-a="tab" data-to="games">Посмотреть игры</a></div><img src="/img/games/flash.webp" alt="" width="720" height="540" loading="lazy"></section></div>
@@ -144,7 +163,7 @@ export function about(path){const m=metaOf(path);if(!m)return"";if(OWN[path])ret
 // ===== то, что отдаёт сервер до запуска сайта =====
 export function serverHtml(path){const m=metaOf(path);if(!m)return"";
  const list=ps=>`<ul>${ps.map(p=>`<li><a href="${packUrl(p)}">${esc(p.title)}</a>: ${words(p.cards.length)}, ${p.cards.slice(0,3).map(c=>esc(c[1])).join(", ")}</li>`).join("")}</ul>`;
- const body=m.pack?`<p>Уровень ${m.level}, ${words(m.pack.cards.length)} с переводом, примерами и озвучкой.</p><dl>${m.pack.cards.map(c=>`<dt lang="de">${esc(c[1])}</dt><dd>${esc(c[2])}${c[3]?`<br>${esc(c[3]).replace(/^Plural: /m,"мн. ч. ").replace(/\n/g,"<br>")}`:""}</dd>`).join("")}</dl>`
+ const body=m.pack?`<p>Уровень ${m.level}, ${words(m.pack.cards.length)} с переводом, примерами и озвучкой.</p><dl>${m.pack.cards.map(c=>`<dt lang="de">${esc(c[1])}</dt><dd>${esc(c[2])}${genOf(c[1])&&`<br>род. п. ${esc(genOf(c[1]))}`}${c[3]?`<br>${esc(c[3].replace(/^Genitiv:.*\n?/m,"")).replace(/^Plural: /m,"мн. ч. ").replace(/\n/g,"<br>")}`:""}</dd>`).join("")}</dl>`
   :path.startsWith("/catalog")?(m.level?[m.level]:Object.keys(LEVELS)).map(l=>`<h2>Уровень ${l}: ${LEVELS[l]}</h2>${list(of(l))}`).join(""):"";
  return`<header><a href="/">Umlautik</a> <nav><a href="/catalog">Темы</a> <a href="/games">Игры</a> <a href="/rules">Правила</a> <a href="/level">Тест на уровень</a></nav></header><main>${OWN[path]?"":`<h1>${esc(m.h1)}</h1>`}${body}${about(path)}</main><footer><a href="/developer">О разработчике</a> <a href="/privacy">Политика конфиденциальности</a></footer>`}
 
