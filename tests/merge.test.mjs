@@ -29,3 +29,9 @@ test('чистый браузер забирает всё из облака', ()
   const m = merge(null, { sets: [{ id: 's', title: 'S', at: 9, cards: [c('a'), c('b')] }], seen: { a: 1, b: 1 }, prefs: { goal: 200 }, best: {}, last: null, xp: 0, xpd: {}, log: {}, aw: {}, st: { rounds: 0, combo: 0 } }, r)
   assert.equal(m.sets[0].cards[0].bx, 4); assert.equal(m.xp, 100); assert.equal(m.prefs.goal, 100)
 })
+test('удалённые стартовые слова не возвращаются со входом на новом устройстве', () => {
+  const seen = { 'set:s': 1, 'set:k': 1, a: 1, b: 1, k: 1 }
+  const l = db({ seen, sets: [{ id: 's', title: 'S', at: 1, cards: [c('a')] }, { id: 'k', title: 'K', at: 1, cards: [c('k'), c('b', { lv: 1 })] }, { id: 'my', title: 'My', at: 1, cards: [c('m')] }] })
+  const m = merge(null, l, db({ seen, sets: [{ id: 'k', title: 'K', at: 1, cards: [] }], upd: 9 }))
+  assert.deepEqual(m.sets.map(s => [s.id, s.cards.map(x => x.id)]).sort(), [['k', ['b']], ['my', ['m']]])
+})

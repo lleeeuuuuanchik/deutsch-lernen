@@ -6,7 +6,11 @@ export const eq=(a,b)=>{if(a===b)return true;if(Array.isArray(a)&&Array.isArray(
   if(!obj(a)||!obj(b))return false;for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(!eq(a[k],b[k]))return false;return true};
 const REP=["lv","bx","due","er"];
 
-export function merge(base,l,r){
+// вход с нового устройства: там снова лежат стартовые слова, даже если в аккаунте их удалили. Нетронутые убираем
+const prune=(l,r)=>({...l,sets:l.sets.flatMap(s=>{if(!r.seen?.["set:"+s.id])return[s];const o=r.sets.find(x=>x.id===s.id),
+  cards=s.cards.filter(c=>c.lv||c.bx!=null||c.st||!r.seen[c.id]||o?.cards.some(x=>x.id===c.id));return o||cards.length?[{...s,cards}]:[]})});
+
+export function merge(base,l,r){if(!base)l=prune(l,r);
   const mine=(l.upd||0)>=(r.upd||0),newer=(a,b)=>mine?a:b;
   // изменено с одной стороны: берём изменённое; с обеих: решает both
   const pick=(b,x,y,both=newer)=>eq(x,y)?x:base&&eq(x,b)?y:base&&eq(y,b)?x:both(x,y,b);

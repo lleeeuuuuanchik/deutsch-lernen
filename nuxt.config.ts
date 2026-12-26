@@ -6,7 +6,7 @@ export default defineNuxtConfig({
     '~/assets/main.css',
   ],
   // адреса экранов из app/game/main.js: каждый становится своей страницей и открывается напрямую
-  nitro: { prerender: { routes: ['/games', '/words', '/awards', '/set', '/edit', '/import', '/play', '/cards', '/learn', '/test', '/match', '/write', '/catalog', '/shared', '/login', '/signup', '/profile'] }, routeRules: { '/sw.js': { headers: { 'cache-control': 'no-cache' } } } },
+  nitro: { prerender: { routes: ['/games', '/words', '/awards', '/set', '/edit', '/import', '/play', '/cards', '/learn', '/test', '/match', '/write', '/catalog', '/shared', '/login', '/signup', '/profile'] }, routeRules: { '/**': { headers: { 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin' } }, '/sw.js': { headers: { 'cache-control': 'no-cache' } } } },
   // голос для своих слов работает в отдельном потоке; движок сам подгружает свои файлы, поэтому Vite его не пересобирает
   vite: { worker: { format: 'es' }, optimizeDeps: { exclude: ['onnxruntime-web'], include: ['@diffusionstudio/piper-wasm/build/piper_phonemize.js'] } },
   app: {

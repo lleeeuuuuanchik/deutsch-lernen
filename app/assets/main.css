@@ -37,7 +37,7 @@ svg{stroke-width:1.75;flex:none}
 .btn small{font-size:14px;font-weight:400;opacity:.7}
 .ib{width:44px;padding:0;border-radius:50%;background:var(--sf);flex:none}.card .ib,.qbox .ib{background:var(--sf2)}
 .btns{display:grid;gap:8px}
-@media(hover:hover){.btn:not(:disabled):hover{opacity:.88}:is(.ib,.btn.ghost,.btn.lst,.opt,.tile,.mode,.tools button,.tl button):not(:disabled):hover{background-color:var(--sf2);opacity:1}:is(.game,.set):hover{box-shadow:0 8px 32px #02212b26}.game:not(:disabled):hover img{transform:translateY(-6px)}.set:hover .fan>span:nth-child(1){transform:translateY(-8px)}}
+@media(hover:hover){.btn:not(:disabled):hover{opacity:.88}:is(.ib,.btn.ghost,.btn.lst,.opt:not(.pick,.arts:not(.sm)>*),.tile:not(.sel),.mode,.tools button,.tl button):not(:disabled):hover{background-color:var(--sf2);opacity:1}.arts .opt:is(.pick,.arts:not(.sm)>*):not(:disabled):hover{filter:brightness(1.14)}:is(.game,.set):hover{box-shadow:0 8px 32px #02212b26}.game:not(:disabled):hover img{transform:translateY(-6px)}.set:hover .fan>span:nth-child(1){transform:translateY(-8px)}}
 
 /* меню: снизу на телефоне, слева на компьютере */
 .nav{position:fixed;inset:auto 12px max(12px,env(safe-area-inset-bottom));z-index:6;background:light-dark(#ffffffb8,#0d242dd6);border-radius:28px;padding:4px;box-shadow:var(--edge),0 8px 32px #02212b26}

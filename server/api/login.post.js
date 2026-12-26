@@ -17,6 +17,7 @@ export default defineEventHandler(async (e) => {
     openSession(e, r.id)
     return { id: r.id, login }
   }
+  limit('ip|' + ip, 100)
   const one = `in|${login}|${ip}`, all = 'in|' + login
   limit(one, 10)
   limit(all, 100)

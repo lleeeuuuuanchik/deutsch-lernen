@@ -21,7 +21,7 @@ const within=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no({say:
 export async function remindAt(hour){if(phone.busy)return;phone.busy=true;phone.err="";tell();
   try{// разрешение спрашиваем первым: браузер требует, чтобы это шло сразу за нажатием
     if(hour>=0&&await Notification.requestPermission()!=="granted")throw{say:"Уведомления запрещены. Разреши их для этого сайта в настройках браузера"};
-    const m=(await nav.serviceWorker.ready).pushManager,old=await m.getSubscription();
+    const m=(await within(nav.serviceWorker.ready,20000)).pushManager,old=await m.getSubscription();
     if(hour<0){if(old){await api("push",{method:"DELETE",body:{endpoint:old.endpoint}});await old.unsubscribe()}}
     else{const sub=old||await within(m.subscribe({userVisibleOnly:true,applicationServerKey:bin((await api("push")).key)}),20000);
       const r=await api("push",{method:"PUT",body:{sub:sub.toJSON(),hour,tz:Intl.DateTimeFormat().resolvedOptions().timeZone}});if(!r.ok)throw{say:"Служба уведомлений не ответила, попробуй ещё раз"}}
