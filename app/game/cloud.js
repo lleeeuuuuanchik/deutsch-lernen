@@ -3,7 +3,7 @@ import {ls} from "./ls.js";
 // Аккаунт и обмен с сервером (папка server). Без входа ничего никуда не отправляется.
 const AUTH="wortschatz-auth",BASE="wortschatz-base",OLD="wortschatz-old";
 const read=k=>{try{return JSON.parse(ls.get(k))}catch(e){return null}};
-// me: вошедший человек {id,login}; state: "" ещё не сохраняли, "sync" идёт обмен, "ok" сохранено, "wait" в облаке есть чужие изменения, сольём после занятия, "err" нет связи
+// me: вошедший человек {id,login}; state: "" ещё не сохраняли, "sync" идёт обмен, "ok" сохранено, "wait" в облаке есть чужие изменения, сольём после занятия, "err" нет связи, "big" не помещается
 export const cloud={me:read(AUTH),state:""};
 let app,timer,running=null,again=false;
 const tell=s=>{cloud.state=s;app.changed()};
@@ -44,7 +44,7 @@ export function sync(){if(!cloud.me)return Promise.resolve();clearTimeout(timer)
   const one=()=>navigator.locks?navigator.locks.request("wortschatz-sync",round):round();
   return running=(async()=>{tell("sync");try{let w;do{again=false;w=await one()}while(again);if(cloud.me)tell(w||"ok")}catch(e){console.warn("cloud",e?.message||e);
     // вход истёк: слова остаются здесь, после входа сольются
-    if(e?.status===401&&cloud.me){cloud.me=null;ls.del(AUTH);cloud.state="";app.changed(true)}else if(cloud.me)tell("err")}finally{running=null}})()}
+    if(e?.status===401&&cloud.me){cloud.me=null;ls.del(AUTH);cloud.state="";app.changed(true)}else if(cloud.me)tell(e?.status===413?"big":"err")}finally{running=null}})()}
 
 async function round(){
   for(let i=0;i<5&&cloud.me;i++){const uid=cloud.me.id,same=()=>cloud.me?.id===uid;let b=base();

@@ -20,6 +20,11 @@ export default defineEventHandler(async (e) => {
   try {
     await mail(to, 'Подтверди почту в Umlautik', `Привет!\n\nПо этой почте можно будет восстановить пароль от аккаунта «${u.login}» на umlautik.ru. Подтверди её, ссылка работает сутки:\n\n${mailLink('mail', id, 864e5, to)}\n\nЕсли это не ты, просто удали письмо.`)
   }
-  catch (x) { console.error(x.message); fail(502, 'send') }
+  catch (x) {
+    // письма нет, значит и ждать подтверждения нечего
+    db.prepare(`delete from links where user_id=? and kind='mail'`).run(id)
+    console.error(x.message)
+    fail(502, 'send')
+  }
   return {}
 })

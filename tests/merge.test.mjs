@@ -35,3 +35,38 @@ test('удалённые стартовые слова не возвращают
   const m = merge(null, l, db({ seen, sets: [{ id: 'k', title: 'K', at: 1, cards: [] }], upd: 9 }))
   assert.deepEqual(m.sets.map(s => [s.id, s.cards.map(x => x.id)]).sort(), [['k', ['b']], ['my', ['m']]])
 })
+
+test('набор удалили здесь, а слова в него добавили там: новые слова остаются', () => {
+  const b = db({ seen: { a: 1, b: 1, k: 1 } }), l = { ...b, sets: [], upd: 9 }, r = { ...b, sets: [{ ...b.sets[0], cards: [...b.sets[0].cards, c('mine'), c('k')] }], upd: 3 }
+  // k пришло само из готового набора, ради него удалённое не возвращаем
+  for (const m of [merge(b, l, r), merge(b, r, l)]) assert.deepEqual(m.sets.map(s => s.cards.map(x => x.id)), [['mine']])
+  assert.deepEqual(merge(b, l, { ...b, sets: [{ ...b.sets[0], cards: [...b.sets[0].cards, c('k')] }] }).sets, [])
+})
+// три устройства делают что попало и меняются в случайном порядке: в конце у всех одно и то же и ничего не потеряно
+test('случайные правки с трёх устройств сходятся', () => {
+  let s = 7, now = 1, id = 0
+  const R = n => (s = (s * 1103515245 + 12345) & 0x7fffffff, (s >> 8) % n), cp = structuredClone
+  for (let run = 0; run < 600; run++) {
+    let srv = db({ xp: 0, xpd: {}, log: {}, seen: {} }), gain = 0
+    const dev = [0, 1, 2].map(() => ({ d: cp(srv), b: cp(srv) }))
+    const sync = (o) => {
+      const m = merge(o.b, o.d, srv), all = new Set(m.sets.flatMap(x => x.cards.map(y => y.id))), was = new Set(o.b.sets.flatMap(x => x.cards.map(y => y.id)))
+      for (const x of o.d.sets.flatMap(x => x.cards)) assert.ok(was.has(x.id) || all.has(x.id), 'пропало новое слово')
+      assert.ok(eq(merge(srv, m, srv), m), 'повтор меняет'); srv = cp(m); o.d = cp(m); o.b = cp(m)
+    }
+    for (let i = 0; i < 14; i++) {
+      const o = dev[R(3)], d = o.d, set = d.sets[R(d.sets.length || 1)], x = set?.cards[R(set.cards.length || 1)], n = 1 + R(9)
+      if (!R(3)) { sync(o); continue }
+      d.upd = ++now
+      switch (R(5)) {
+        case 0: d.xp += n; gain += n; d.xpd[1] = (d.xpd[1] || 0) + n; if (x) Object.assign(x, { lv: 2, bx: R(6), due: n }); break
+        case 1: set?.cards.push(c('n' + ++id)); break
+        case 2: if (x) set.cards = set.cards.filter(y => y !== x); break
+        case 3: d.sets.unshift({ id: 'z' + ++id, title: 'Z', at: 1, cards: [c('q' + id)] }); break
+        case 4: d.sets = d.sets.filter(y => y !== set)
+      }
+    }
+    for (let k = 0; k < 3; k++) dev.forEach(sync)
+    assert.ok(eq(dev[0].d, dev[1].d) && eq(dev[1].d, dev[2].d), 'разошлись'); assert.equal(srv.xp, gain); assert.equal(srv.xpd[1] || 0, gain)
+  }
+})

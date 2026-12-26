@@ -43,3 +43,9 @@ test('занятие переживает удаление слов', () => {
   V = { v: 'run', q: [{ id: 'a', t: 'plural' }], opts: ['Hunde', 'Hunds'], total: 1, bad: {}, fin: [] }; assert.equal(L.heal(V, has('a')), '')
   V = { v: 'flash', pool: ['a', 'b'], cur: 'a', show: 'b' }; assert.equal(L.heal(V, has('a')), 'new')
 })
+test('копия из чужих рук приводится к виду, с которым сайт умеет работать', () => {
+  const D = L.clean({ sets: [{ id: 's', cards: [{ id: 'a', t: 'x', d: 'y', n: 5, lv: 'два' }] }], prefs: null, best: null, seen: 1, xp: 'много', st: 'x', gs: [], upd: null, last: 's' })
+  assert.deepEqual(D, { sets: [{ id: 's', title: 'Набор без названия', cards: [{ id: 'a', t: 'x', d: 'y', lv: 0 }] }], last: 's' })
+  for (const x of [null, {}, [], 'x', { sets: 1 }, { sets: [null] }, { sets: [{ id: 's', cards: [{ id: 'a', t: 1, d: 'y' }] }] }]) assert.equal(L.clean(x), null)
+  const ok = db(c('a', 'a', { bx: 3, due: 5, n: 'x' })); assert.deepEqual(L.clean(ok), ok)
+})

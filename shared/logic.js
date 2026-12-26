@@ -55,3 +55,8 @@ export function heal(V,has){const ok=x=>has(x),cut=o=>Object.fromEntries(Object.
   return""}
 // снимок занятия или копия с устройства: у набора должны быть карточки, у карточки id, слово и перевод
 export const goodSet=s=>!!s&&typeof s.id==="string"&&Array.isArray(s.cards)&&s.cards.every(c=>c&&c.id&&typeof c.t==="string"&&typeof c.d==="string");
+// всё, что приходит снаружи (хранилище, копия, облако), проходит здесь один раз, дальше данным можно верить. null: это не наши данные
+const obj=x=>!!x&&typeof x==="object"&&!Array.isArray(x),MAPS=["seen","prefs","best","xpd","log","aw","st","gs","plan"],NUMS=["xp","upd"];
+export const clean=s=>{if(!obj(s)||!Array.isArray(s.sets)||!s.sets.every(goodSet))return null;const o={...s};
+  for(const k of MAPS)if(k in o&&!obj(o[k]))delete o[k];for(const k of NUMS)if(k in o&&!Number.isFinite(o[k]))delete o[k];
+  o.sets=s.sets.map(x=>({...x,title:typeof x.title==="string"?x.title:"Набор без названия",cards:x.cards.map(c=>{const y={...c,lv:[1,2].includes(c.lv)?c.lv:0};if("n" in y&&typeof y.n!=="string")delete y.n;return y})}));return o};

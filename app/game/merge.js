@@ -11,7 +11,8 @@ const prune=(l,r)=>({...l,sets:l.sets.flatMap(s=>{if(!r.seen?.["set:"+s.id])retu
   cards=s.cards.filter(c=>c.lv||c.bx!=null||c.st||!r.seen[c.id]||o?.cards.some(x=>x.id===c.id));return o||cards.length?[{...s,cards}]:[]})});
 
 export function merge(base,l,r){if(!base)l=prune(l,r);
-  const mine=(l.upd||0)>=(r.upd||0),newer=(a,b)=>mine?a:b;
+  // при ничьей решает облако: иначе каждое устройство держится за своё и они спорят без конца
+  const mine=(l.upd||0)>(r.upd||0),newer=(a,b)=>mine?a:b;
   // изменено с одной стороны: берём изменённое; с обеих: решает both
   const pick=(b,x,y,both=newer)=>eq(x,y)?x:base&&eq(x,b)?y:base&&eq(y,b)?x:both(x,y,b);
   const leaf=(b,x,y)=>pick(b,x,y);
@@ -29,7 +30,12 @@ export function merge(base,l,r){if(!base)l=prune(l,r);
   // повторение слова переносится целиком: уровень и срок с разных устройств не смешиваются
   const card=(b,x,y)=>{const o=map(b,x,y,leaf);for(const k of REP)delete o[k];return Object.assign(o,pick(rep(b),rep(x),rep(y),base&&b?newer:(p,q)=>rank(p)>=rank(q)?p:q))};
   const set=(b,x,y)=>({...map(b,x,y,leaf),cards:list(b?.cards,x.cards,y.cards,card)});
-  const RULES={sets:(b,x,y)=>list(b,x,y,set,true),seen:(b,x,y)=>({...x,...y}),prefs:(b,x,y)=>map(b,x,y,leaf),gs:(b,x,y)=>map(b,x,y,leaf),
+  // набор удалили на одном устройстве, а на другом добавили в него свои слова: оставляем только их. Слова готовых наборов (они в seen) добавляются сами и не в счёт
+  const saved=(b,gone,s)=>{const has=new Set((gone||[]).map(e=>e.id)),old=Object.fromEntries((b||[]).map(e=>[e.id,new Set(e.cards.map(c=>c.id))])),seen={...l.seen,...r.seen};
+    return(s||[]).map(e=>old[e.id]&&!has.has(e.id)?{...e,cards:e.cards.filter(c=>!old[e.id].has(c.id)&&!seen[c.id])}:e)};
+  const sets=(b,x,y)=>{const X=saved(b,y,x),Y=saved(b,x,y),keep=new Set([X,Y].flatMap((z,i)=>z.filter(e=>e.cards.length&&!(i?X:Y).some(o=>o.id===e.id)).map(e=>e.id)));
+    return list((b||[]).filter(e=>!keep.has(e.id)),X,Y,set,true)};
+  const RULES={sets,seen:(b,x,y)=>({...x,...y}),prefs:(b,x,y)=>map(b,x,y,leaf),gs:(b,x,y)=>map(b,x,y,leaf),
     xp:sum,xpd:tally,log:tally,
     st:(b,x,y)=>map(b,x,y,(p,q,s,k)=>k==="combo"?pick(p,q,s,Math.max):sum(p,q,s)),
     best:(b,x,y)=>map(b,x,y,(p,q,s,k)=>pick(p,q,s,k.startsWith("flash:")?Math.max:Math.min)),

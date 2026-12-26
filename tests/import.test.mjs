@@ -36,3 +36,6 @@ test('таблица с кавычками', () => {
   assert.deepEqual(one('"der Hund","собака, пёс"'), ['der Hund', 'собака, пёс', '']); assert.deepEqual(one('"der Hund",собака, пёс'), ['der Hund', 'собака, пёс', ''])
   assert.deepEqual(one('der Hund\t\tсобака', 'tab'), ['der Hund', 'собака', ''])
 })
+test('огромный отступ не подвешивает страницу', () => {
+  const t = performance.now(); assert.deepEqual(one('der Hund' + ' '.repeat(50000) + '- собака'), ['der Hund', 'собака', '']); assert.ok(performance.now() - t < 200)
+})

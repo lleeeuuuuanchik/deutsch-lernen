@@ -26,7 +26,7 @@ function split(line, sep) {
 }
 
 export function parseWords(text, sep = 'auto') {
-  let lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).map(l => l.replace(/^\s*(?:\d+[.)]\s+|[•*·–—-]\s+)/, '').replace(/[ \u00a0]+$/, '')).filter(l => l.trim())
+  let lines = text.replace(/^\uFEFF/, '').replace(/[ \u00a0]{2,}/g, ' ').split(/\r?\n/).map(l => l.replace(/^\s*(?:\d+[.)]\s+|[•*·–—-]\s+)/, '').replace(/[ \u00a0]+$/, '')).filter(l => l.trim())
   // всё в одну строку через точку с запятой: «der Hund - собака; die Katze - кошка»
   if (lines.length === 1 && lines[0].split(';').filter(x => LAT.test(x) && CYR.test(x)).length > 1) lines = lines[0].split(';').map(x => x.trim()).filter(Boolean)
   let rows = lines.map(l => { const [t, d, n] = split(l, sep); return { t: clean(t), d: clean(d), n: (n || '').split('\n').map(clean).filter(Boolean).join('\n') } })

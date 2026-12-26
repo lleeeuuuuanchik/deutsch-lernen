@@ -72,6 +72,12 @@ const T = {
     const g = await open('write?set=my', base({ dir: 'dt' }, [card('a', 'der Hund', 'собака')])); await type(g, '#win', 'die Hund'); await click(g, '.answer .btn')
     assert.ok(await g.$('.panel.no')); return g
   },
+  async 'негодная копия не портит прогресс, странная чинится'() {
+    const g = await open('profile', base()), put = async x => { await g.evaluate(j => { document.querySelector('#rs').value = j; document.querySelector('[data-a=restore]').click() }, JSON.stringify(x)); await go(g, 'profile') }
+    await put({ sets: [{ id: 's', cards: [{ id: 'a', t: 1, d: 'x' }] }] }); assert.equal((await db(g)).sets[0].id, 'my')
+    await put({ ...base(), prefs: null, xp: 'много', sets: [{ id: 's', title: 'S', cards: [card('a', 'x', 'y', { n: 5 })] }] })
+    assert.equal((await db(g)).sets[0].id, 's'); assert.doesNotMatch(await text(g), /NaN|undefined|много/); return g
+  },
   async 'предлог после глагола: варианты разные'() {
     const g = await open('catalog/gov-1'); await click(g, '[data-a=take]'); await go(g, 'play?set=gov-1&game=cloze')
     const o = await g.$$eval('.opt', l => l.map(e => e.innerText.replace(/\d/g, '').trim())); assert.equal(o.length, 4); assert.equal(new Set(o).size, 4); return g

@@ -24,8 +24,9 @@ const KEY="wortschatz-v2";
 const fresh=()=>({sets:[],seen:{},prefs:{dir:"td",shuffle:true,starred:false},best:{},last:null});
 let DB=fresh();
 // сохранённое с ошибкой не выбрасываем: целые наборы берём, а исходный текст откладываем
+const full=s=>{const c=L.clean(s);return c&&{...fresh(),...c,prefs:{...fresh().prefs,...c.prefs}}};
 const load=t=>{let s=null;try{s=JSON.parse(t||"null")}catch(e){}const good=Array.isArray(s?.sets)?s.sets.filter(L.goodSet):null;
-  if(t&&good?.length!==s?.sets?.length)ls.set("wortschatz-broken",t);if(good)DB={...fresh(),...s,sets:good,seen:s.seen||{},best:s.best||{},prefs:{...fresh().prefs,...s.prefs}}};
+  if(t&&good?.length!==s?.sets?.length)ls.set("wortschatz-broken",t);if(good)DB=full({...s,sets:good})};
 load(ls.get(KEY));
 // noStore: последняя запись в браузер не удалась
 let noStore=false;
@@ -617,7 +618,7 @@ const voiceOffer=cs=>voice.can&&voice.state!=="on"&&cs.some(c=>!hasClip(c.t))?`<
 let wasLoad=false;
 onVoice(()=>{document.querySelectorAll(".voff").forEach(x=>{x.hidden=voice.state==="on"});document.querySelectorAll(".vbox").forEach(x=>{x.outerHTML=voiceBox()});if(voice.state==="on"&&wasLoad)toast("Голос готов");wasLoad=voice.state==="load"});
 // ================= АККАУНТ =================
-const accState=()=>`<p class="muted accs" role="status">${{sync:"Сохраняю…",ok:"Всё сохранено в аккаунте.",wait:"Есть изменения с другого устройства. Объединю их, когда закончишь занятие.",err:"Нет связи. Сохраню, как только появится интернет."}[cloud.state]||""}</p>`;
+const accState=()=>`<p class="muted accs" role="status">${{sync:"Сохраняю…",ok:"Всё сохранено в аккаунте.",wait:"Есть изменения с другого устройства. Объединю их, когда закончишь занятие.",big:"Слов слишком много, в аккаунт не помещаются. Они остались в этом браузере, сохрани копию ниже.",err:"Нет связи. Сохраню, как только появится интернет."}[cloud.state]||""}</p>`;
 // вход и регистрация: две страницы с одной формой
 function loginView(){const reg=V.v==="signup";
   return`${top("")}</div><div class="auth"><svg class="mark" viewBox="0 0 96 120" aria-hidden="true"><circle cx="18" cy="15" r="15"/><circle cx="78" cy="15" r="15"/><path d="M18 52v20a30 30 0 0 0 60 0V52"/></svg><h1>${reg?"Новый аккаунт":"С возвращением"}</h1>
@@ -818,7 +819,7 @@ const H={...RH,allw:()=>{DB.prefs.starred=false;save();H.mode({dataset:{id:V.id,
  logout:async e=>{const sure=e.dataset.sure==="1";e.disabled=true;if(!await logout(sure,forget)){e.disabled=false;e.dataset.sure="1";e.textContent="Не сохранено. Всё равно выйти?"}},
  vget:()=>getVoice(),vdrop:()=>dropVoice(),closeb:()=>{V.modal=0;render()},close:(e,ev)=>{if(ev.target===e){V.modal=0;render()}},
  copy:()=>{const x=JSON.stringify(DB);(navigator.clipboard?.writeText(x)??Promise.reject()).then(()=>toast("Скопировано"),()=>file(x))},
- restore:()=>{const was=DB;try{const s=JSON.parse($("#rs").value);if(!s.sets.every(L.goodSet))throw 0;DB={...DB,xp:null,aw:null,...s};seed();setup();save();V={v:"home"};toast("Восстановлено");render()}catch(e){DB=was;toast("Это не похоже на копию")}},
+ restore:()=>{const was=DB;try{const s=full(JSON.parse($("#rs").value));if(!s)throw 0;DB=s;seed();setup();save();V={v:"home"};toast("Восстановлено");render()}catch(e){DB=was;toast("Это не похоже на копию")}},
  resetp:e=>{if(e.dataset.sure!=="1"){e.dataset.sure="1";e.textContent="Нажми ещё раз для сброса";return}DB.sets.forEach(s=>s.cards.forEach(c=>{c.lv=0;delete c.bx;delete c.due;delete c.er}));DB.best={};DB.log={};DB.xp=0;DB.xpd={};DB.aw={};DB.st=null;DB.plan=null;DB.gs={};setup();save();V.modal=0;toast("Прогресс сброшен");render()}};
 document.addEventListener("click",ev=>{const e=ev.target.closest("[data-a]");if(!e||!app.contains(e))return;const f=H[e.dataset.a];if(f){if(e.tagName==="A"){if(ev.metaKey||ev.ctrlKey||ev.shiftKey)return;ev.preventDefault()}if(e.dataset.a!=="close")ev.stopPropagation();f(e,ev)}});
 document.addEventListener("submit",ev=>{const f=ev.target.closest("[data-a-submit]");if(!f)return;ev.preventDefault();const k=f.dataset.aSubmit;
@@ -866,7 +867,7 @@ const want=()=>({app:["/logo.webp","/favicon.png","/icon-192.png","/manifest.web
 setup();store();boot();startPhone(()=>document.querySelectorAll(".rbox").forEach(x=>{x.outerHTML=phoneBox()}),want);
 // облако: что отдать, куда положить и когда можно перерисовать экран
 start({get:()=>DB,idle:calm,
-  set:d=>{DB=d||fresh();seed();setup();store();if(calm()){const y=scrollY,m=V.modal;if(V.id&&!setOf(V.id))V={v:"sets",modal:m};render();scrollTo(0,y)}},
+  set:d=>{DB=d&&full(d)||fresh();seed();setup();store();if(calm()){const y=scrollY,m=V.modal;if(V.id&&!setOf(V.id))V={v:"sets",modal:m};render();scrollTo(0,y)}},
   changed:full=>{if(full&&calm()){const y=scrollY;render();scrollTo(0,y)}else document.querySelectorAll(".accs").forEach(x=>{x.outerHTML=accState()})}});
 
 // другая вкладка сохранила прогресс: берём его, чтобы не затереть старым
