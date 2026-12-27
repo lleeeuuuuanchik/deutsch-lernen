@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 const PORT = process.env.PORT || 4390, U = `http://localhost:${PORT}/`, KEY = 'wortschatz-v2'
 const srv = spawn('node', [join(process.env.OUT || '.output', 'server/index.mjs')], { env: { ...process.env, PORT, DB_FILE: join(mkdtempSync(join(tmpdir(), 'uml-')), 'a.db') }, stdio: 'inherit' })
 for (let i = 0; ; i++) { try { await fetch(U); break } catch (e) { if (i > 50) throw e; await new Promise(r => setTimeout(r, 200)) } }
-const b = await launch({ channel: process.env.CHROME ? undefined : 'chrome', executablePath: process.env.CHROME, headless: true, args: ['--mute-audio', '--no-sandbox'] })
+const b = await launch({ channel: process.env.CHROME ? undefined : 'chrome', executablePath: process.env.CHROME, headless: true, args: ['--mute-audio', '--no-sandbox', '--host-resolver-rules=MAP umlautik.test 127.0.0.1'] })
 
 const card = (id, t, d, x = {}) => ({ id, t, d, lv: 0, st: false, ...x })
 const base = (prefs = {}, cards = [card('a', 'der Hund', 'собака'), card('b', 'die Katze', 'кошка'), card('c', 'das Haus', 'дом')]) =>
@@ -22,6 +22,23 @@ async function open(path, data, hack) {
   await go(g, path); return g
 }
 const go = async (g, path) => { await g.goto(U + path); await g.waitForFunction(() => !document.querySelector('.boot'), { timeout: 15000 }) }
+const ready = g => g.waitForFunction(() => !document.querySelector('.boot'), { timeout: 15000 })
+// не localhost, чтобы события уходили, и подставная Метрика, чтобы их прочитать
+async function metrika(path, data, off) {
+  const c = await b.createBrowserContext(), g = await c.newPage(); g.errs = []; g.on('pageerror', e => g.errs.push(e.message))
+  await g.evaluateOnNewDocument((k, j, off) => { localStorage['wortschatz-cookies'] = off ? '0' : '1'; localStorage[k] ??= j; window.calls = []; window.ym = (...a) => window.calls.push(a) }, KEY, JSON.stringify(data), off)
+  await g.goto(`http://umlautik.test:${PORT}/` + path); await ready(g); return g
+}
+const calls = g => g.evaluate(() => { const c = window.calls.filter(x => x[0] === 115857224); return { goals: c.filter(x => x[1] === 'reachGoal').map(x => x.slice(2)), hits: c.filter(x => x[1] === 'hit').map(x => x[2].replace(location.origin, '')) } })
+// верный ответ на любое задание тренировки
+const answerRight = g => g.evaluate(k => {
+  const $ = s => document.querySelector(s); if ($('#rnext')) return $('#rnext').click()
+  const cs = JSON.parse(localStorage[k]).sets[0].cards, q = $('.qbox').innerText, c = cs.find(c => q.includes(c.t.split(' ')[1]) || q.includes(c.d) && !$('.opts')) || cs.find(c => q.includes(c.d))
+  if ($('.opts')) return [...document.querySelectorAll('.opt')].find(x => x.innerText.includes(c.d))?.click()
+  if ($('.arts')) $(`.arts .a-${c.t.slice(0, 3)}`).click()
+  if ($('#rin')) { $('#rin').value = c.t; return $('.answer .btn').click() }
+  for (const l of c.t.split(' ')[1].toLowerCase()) [...document.querySelectorAll('.tl button:not(:disabled)')].find(x => x.textContent === l).click()
+}, KEY)
 const click = (g, s) => g.evaluate(s => { const e = document.querySelector(s); if (!e) throw Error('нет ' + s); e.click() }, s)
 const text = g => g.evaluate(() => document.querySelector('#app').innerText)
 const db = g => g.evaluate(k => JSON.parse(localStorage[k]), KEY)
@@ -29,6 +46,32 @@ const type = (g, s, v) => g.evaluate((s, v) => { const e = document.querySelecto
 const log = o => Object.values(o.log || {}).reduce((a, n) => a + n, 0)
 
 const T = {
+  async 'аналитика: занятие считается один раз, обновление его не начинает'() {
+    const g = await metrika('', base()), at = day0 => (day0 || []).map(x => x[0])
+    await click(g, '[data-a=game][data-g=train]')
+    let e = await calls(g); assert.deepEqual(at(e.goals).filter(x => /start/.test(x)), ['training_start', 'first_training_start', 'daily_plan_start']); assert.deepEqual(e.hits, ['/play?set=all&game=train&from=home'])
+    assert.deepEqual([e.goals[0][1].words_count, e.goals[0][1].entry_point, e.goals[0][1].topic_id, e.goals[0][1].days_since_first_visit], [3, 'home', 'all', 0])
+    await click(g, '#rnext'); await g.reload(); await ready(g); e = await calls(g); assert.deepEqual([at(e.goals), e.hits], [[], []])
+    for (let i = 0; i < 60 && !(await g.$('.fin')); i++) await answerRight(g)
+    e = await calls(g); const done = e.goals.find(x => x[0] === 'training_complete')
+    assert.equal(at(e.goals).filter(x => x === 'training_complete').length, 1); assert.equal(at(e.goals).filter(x => x === 'first_training_complete').length, 1)
+    assert.equal(done[1].wrong_answers, 0); assert.equal(done[1].accuracy, 100); assert.ok(done[1].correct_answers >= 3)
+    await click(g, '.dock [data-a=nav]'); e = await calls(g); assert.ok(!at(e.goals).includes('training_abandon')); assert.equal(e.hits.at(-1), '/'); return g
+  },
+  async 'аналитика: брошенная игра, «Назад», свой набор без названия'() {
+    const g = await metrika('set?set=my', { ...base(), xp: 5 }); await click(g, '[data-a=mode][data-m=cards]')
+    await click(g, '[data-a=fc][data-k="1"]'); await click(g, '.sbar [data-a=nav]')
+    let e = await calls(g); const x = e.goals.filter(x => /^training/.test(x[0])); assert.deepEqual(x.map(x => x[0]), ['training_start', 'training_abandon'])
+    assert.deepEqual([x[1][1].topic_id, x[1][1].progress_percent, x[1][1].correct_answers, x[1][1].exit_type, x[1][1].training_type], ['own', 33, 1, 'leave', 'cards'])
+    assert.ok(!e.goals.some(x => /^first_/.test(x[0]))); assert.deepEqual(e.hits, ['/cards?set=own', '/set?set=own']); assert.ok(!JSON.stringify(await g.evaluate(() => window.calls)).includes('Мой'))
+    await click(g, '[data-a=tab][data-to=games]'); await click(g, '[data-a=tab][data-to=me]'); await g.goBack(); await g.waitForFunction(() => location.pathname === '/games')
+    await new Promise(r => setTimeout(r, 300)); assert.deepEqual((await calls(g)).hits.slice(2), ['/games', '/profile', '/games']); return g
+  },
+  async 'аналитика: отключена, заблокирована или свой компьютер'() {
+    const off = await metrika('', base(), true); await click(off, '[data-a=game][data-g=train]'); const e = await calls(off); assert.deepEqual([e.goals, e.hits, (await db(off)).an], [[], [], undefined]); assert.deepEqual(off.errs, [])
+    const g = await open('', base(), () => { localStorage['wortschatz-cookies'] = '1'; window.sent = 0; window.ym = () => { window.sent++ } }); await click(g, '[data-a=game][data-g=train]'); assert.equal(await g.evaluate(() => window.sent), 0); assert.ok((await db(g)).an)
+    const no = await metrika('', base()); await no.evaluate(() => { window.ym = () => { throw Error('blocked') } }); await click(no, '[data-a=game][data-g=train]'); assert.ok(await no.$('.run')); return no
+  },
   async 'место кончилось: редактор держит правки, повтор сохраняет'() {
     const g = await open('edit?set=my', base())
     await g.evaluate(() => { const f = Storage.prototype.setItem; window.full = true; Storage.prototype.setItem = function (...a) { if (window.full) throw new DOMException('x', 'QuotaExceededError'); return f.apply(this, a) } })

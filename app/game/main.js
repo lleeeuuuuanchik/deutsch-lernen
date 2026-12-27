@@ -8,6 +8,8 @@ import {parseWords,umlaut,SEPS} from "./import.js";
 import {speak,voice,canSay,hasClip,getVoice,dropVoice,onVoice,VOICE_MB,clipUrl} from "./voice.js";
 import {cloud,start,touch,login,logout,changePass,resetPass,confirmMail,setMail,dropAccount,api} from "./cloud.js";
 import {phone,startPhone,keep,install,remindAt,forget} from "./phone.js";
+import * as T from "./track.ts";
+import {COOKIE_KEY,pageKey,trackPage} from "../composables/useAnalytics.ts";
 const NOTES={};for(const s of CATALOG)for(const c of s.cards)if(c[3])NOTES[c[0]]=c[3];
 // пояснение: своё у карточки или из words.js
 const {norm,day,box,isNew,isDue,isRight,sameWord,back}=L;
@@ -31,7 +33,7 @@ load(ls.get(KEY));
 // noStore: последняя запись в браузер не удалась
 let noStore=false;
 const store=()=>!(noStore=!ls.set(KEY,JSON.stringify(DB)));
-const save=()=>{DB.upd=Date.now();touch();return store()};
+const save=()=>{DB.upd=Date.now();touch();T.saved();return store()};
 // что учить, человек выбирает сам. Раньше наборы SEED появлялись у всех: один раз убираем те, где ничего не тронуто, их можно взять из готовых
 const same=(s,o)=>s.title===o.title&&s.cards.length===o.cards.length&&s.cards.every(c=>!c.lv&&c.bx==null&&!c.st&&!c.er&&c.n===undefined&&o.cards.some(x=>x[0]===c.id&&x[1]===c.t&&x[2]===c.d));
 const seed=()=>{
@@ -141,14 +143,14 @@ const exOf=c=>{const b=box(c);if(isPhrase(c))return b<1?"mc":"phrase";if(b<1)ret
 const trainPlan=cs=>{const due=ranked(cs.filter(isDue)),nw=cs.filter(isNew);
   const d=due.slice(0,10),n=shuffle(nw).slice(0,Math.min(5,14-d.length));
   return d.length+n.length?{d,n}:{d:cs.slice().sort((a,b)=>(a.due||0)-(b.due||0)).slice(0,10),n:[],extra:true}};
-function startRun(id,kind,from){const s=setOf(id);if(!s)return;if(!s.cards.length){go("cat");return toast("Сначала выбери, что учить")}let q;
-  if(kind==="train"){const p=trainPlan(s.cards),n=p.n.map(c=>({id:c.id,t:"new"}));q=[];const d=p.d.map(c=>({id:c.id,t:exOf(c)}));
+function startRun(id,kind,from){const s=setOf(id);if(!s)return;if(!s.cards.length){go("cat");return toast("Сначала выбери, что учить")}let q,due=0;
+  if(kind==="train"){const p=trainPlan(s.cards);due=p.extra?0:p.d.length;const n=p.n.map(c=>({id:c.id,t:"new"}));q=[];const d=p.d.map(c=>({id:c.id,t:exOf(c)}));
     // новые слова вперемешку с повторением
     while(d.length||n.length){if(d.length)q.push(d.shift());if(d.length)q.push(d.shift());if(n.length)q.push(n.shift())}}
   else q=ranked(GAMES[kind].ok(s.cards)).slice(0,GAMES[kind].q).map(c=>({id:c.id,t:kind}));
   if(!q.length)return toast("Для этой игры пока мало слов");
   if(kind!=="art")q=q.map(x=>x);
-  V={v:"run",id,kind,from:from||"set",q,total:q.length,bad:{},fin:[],ans:null,row:0,got:0};NEWS=[];prep();render();window.scrollTo(0,0);hearNow()}
+  V={v:"run",id,kind,from:from||"set",q,total:q.length,bad:{},fin:[],ans:null,row:0,got:0};NEWS=[];prep();T.begin(V,kind,id,V.from,V.total,due);render();window.scrollTo(0,0);hearNow()}
 const cardBy=id=>{for(const s of DB.sets)for(const c of s.cards)if(c.id===id)return c};
 function others(c,n){const noun=ART.test(c.t),ph=isPhrase(c),out=[];
   for(const x of shuffle(allCards()).sort((a,b)=>(ART.test(b.t)===noun&&isPhrase(b)===ph)-(ART.test(a.t)===noun&&isPhrase(a)===ph)))
@@ -168,7 +170,7 @@ function prep(){while(V.q.length&&!cardBy(V.q[0].id)){V.q.shift();V.total--}
 // без спроса слово звучит, только если звук включён
 const auto=t=>{if(!DB.prefs.mute)speak(t,false)};
 const hearNow=()=>{const e=V.v==="run"&&V.q[0];if(e&&(e.t==="hear"||e.t==="new")&&!V.ans){const c=cardBy(e.id);auto(c.t)}};
-function answerRun(ok,info={}){const e=V.q[0],c=cardBy(e.id),due=isDue(c),nw=isNew(c),again=V.bad[e.id];V.ans={ok,...info};
+function answerRun(ok,info={}){const e=V.q[0],c=cardBy(e.id),due=isDue(c),nw=isNew(c),again=V.bad[e.id];V.ans={ok,...info};T.answer(V,ok);
   if(ok)V.row++;else V.row=0;DB.st.combo=Math.max(DB.st.combo,V.row);
   // больше очков за трудное задание, серию и повторение вовремя; меньше за лишний повтор и подсказку
   if(ok){let p=BASE[e.t]||5;if(!due&&!nw&&!e.next&&!noRep(e.t))p/=2;if(V.hint)p/=2;if(due&&!again&&!noRep(e.t))p+=5;p=again?2:p*mult(V.row);V.ans.pts=gain(p);V.got+=V.ans.pts}
@@ -176,7 +178,7 @@ function answerRun(ok,info={}){const e=V.q[0],c=cardBy(e.id),due=isDue(c),nw=isN
   sfx(ok?"ok":"no");
   if(!noRep(e.t)){if(!ok&&!V.bad[e.id])rep(c,false);const more=V.q.slice(1).some(x=>x.id===e.id)||e.next;if(ok&&!more)rep(c,true)}
   if(!ok)V.bad[e.id]=1;save();if(e.t!=="hear"||!ok)auto(e.t==="plural"?pluralOf(c):e.t==="cloze"?V.sent.join(gapOf(c)):c.t);render();setTimeout(()=>$("#rnext")?.focus({preventScroll:true}),30)}
-function endRun(){dayPlan().done[V.kind]=1;const clean=!Object.keys(V.bad).length;DB.st.rounds++;if(clean&&V.total>=8)DB.st.perfect++;if(clean&&V.kind==="art"&&V.total>=15)DB.st.art++;if(clean&&V.total>=8)V.got+=gain(V.bonus=20);awards();save();sfx("up")}
+function endRun(){dayPlan().done[V.kind]=1;const clean=!Object.keys(V.bad).length;DB.st.rounds++;if(clean&&V.total>=8)DB.st.perfect++;if(clean&&V.kind==="art"&&V.total>=15)DB.st.art++;if(clean&&V.total>=8)V.got+=gain(V.bonus=20);awards();save();T.complete(V,clean);sfx("up")}
 function nextRun(){const e=V.q.shift(),put=(x,at)=>V.q.splice(Math.min(at,V.q.length),0,x),c=cardBy(e.id);
   if(e.t==="new")put({id:e.id,t:"mc",next:1},2);
   else if(!V.ans.ok)put({...e},3);
@@ -232,10 +234,10 @@ function tryBuild(){const e=V.q[0],c=cardBy(e.id);if(V.use.length<V.tl.length)re
   answerRun(wOk&&aOk,{given:(m?V.art+" ":"")+b,msg:wOk&&!aOk?"Слово верное, а артикль другой.":""})}
 
 // Молния: 60 секунд, верный перевод или нет
-function startFlash(id,from){const s=setOf(id);clearInterval(timer);if(!GAMES.flash.ok(s.cards).length)return toast("Для этой игры пока мало слов");V={v:"flash",id,from:from||"set",pool:shuffle(GAMES.flash.ok(s.cards)).map(c=>c.id),i:0,ok:0,no:0,bad:[],t1:Date.now()+60000};dealFlash();render();window.scrollTo(0,0);
+function startFlash(id,from){const s=setOf(id);clearInterval(timer);if(!GAMES.flash.ok(s.cards).length)return toast("Для этой игры пока мало слов");V={v:"flash",id,from:from||"set",pool:shuffle(GAMES.flash.ok(s.cards)).map(c=>c.id),i:0,ok:0,no:0,bad:[],t1:Date.now()+60000};T.begin(V,"flash",id,V.from,V.pool.length);dealFlash();render();window.scrollTo(0,0);
   tickFlash()}
 function tickFlash(){clearInterval(timer);timer=setInterval(()=>{if(V.v!=="flash"||V.end)return clearInterval(timer);const l=V.t1-Date.now();
-    if(l<=0){V.end=1;clearInterval(timer);const k="flash:"+V.id;V.rec=V.ok>(DB.best[k]||0);if(V.rec)DB.best[k]=V.ok;NEWS=[];DB.st.rounds++;V.got=gain(Math.max(0,V.ok-V.no)*3);awards();sfx("up");save();render()}else{const el=$("#clock");if(el)el.textContent=Math.ceil(l/1000)+" с"}},200)}
+    if(l<=0){V.end=1;clearInterval(timer);const k="flash:"+V.id;V.rec=V.ok>(DB.best[k]||0);if(V.rec)DB.best[k]=V.ok;NEWS=[];DB.st.rounds++;V.got=gain(Math.max(0,V.ok-V.no)*3);awards();sfx("up");save();T.complete(V,!V.no&&V.ok>0);render()}else{const el=$("#clock");if(el)el.textContent=Math.ceil(l/1000)+" с"}},200)}
 function dealFlash(){const c=cardBy(V.pool[V.i%V.pool.length]);V.cur=c.id;V.show=Math.random()<.5?c.id:(others(c,1)[0]||c).id}
 function flashView(){const k="flash:"+V.id;
   if(V.end){const bad=[...new Set(V.bad)].map(cardBy).filter(Boolean);return`${top("Молния",V.from)}</div><div class="fin"><div class="sumc">${mood("ok")}<h1>${V.rec?"Новый рекорд":"Время вышло"}</h1><div class="sum">+${V.got}</div><p>Верно ${V.ok}, ошибок ${V.no}, рекорд ${DB.best[k]||0}</p></div>${newsHtml()}<div class="card">${xpBar()}</div></div>
@@ -255,7 +257,7 @@ const RH={
  rnextp:()=>{V.buf="";let n=0;while(n<V.use.length&&V.tl[V.use[n]]===V.src[n])n++;V.use.length=n;V.hint=1;if(n<V.src.length)V.use.push(V.tl.findIndex((x,i)=>x===V.src[n]&&!V.use.includes(i)));tryBuild()},
  rskip:()=>answerRun(false),rhint:()=>{const v=$("#rin")?.value;V.hint++;render();if(v)$("#rin").value=v},
  ruml:e=>{const i=$("#rin");if(!i)return;const p=i.selectionStart??i.value.length;i.value=i.value.slice(0,p)+e.dataset.o+i.value.slice(i.selectionEnd??p);i.focus();i.setSelectionRange(p+1,p+1)},
- ffl:e=>{if(V.end)return;const good=(V.show===V.cur)===(e.dataset.o==="1");V.last=good;sfx(good?"ok":"no");if(good)V.ok++;else{V.no++;V.bad.push(V.cur)}V.i++;dealFlash();render()}};
+ ffl:e=>{if(V.end)return;const good=(V.show===V.cur)===(e.dataset.o==="1");V.last=good;T.answer(V,good);sfx(good?"ok":"no");if(good)V.ok++;else{V.no++;V.bad.push(V.cur)}V.i++;dealFlash();render()}};
 
 // ===== Очки, уровни, награды =====
 const medal=t=>`<span class="medal" aria-hidden="true">${t}</span>`;
@@ -278,10 +280,10 @@ function setup(){DB.st={rounds:0,perfect:0,combo:0,art:0,...DB.st};DB.xpd=DB.xpd
   if(DB.xp==null)DB.xp=DB.sets.flatMap(s=>s.cards).reduce((a,c)=>a+(c.lv===2?10:c.lv===1?3:0),0);
   if(!DB.aw){DB.aw={};for(const a of AW)if(a[4]())DB.aw[a[0]]=day()}}
 function gain(n){n=Math.round(n);if(!n)return 0;const l=lvl(),g=today();DB.xp+=n;DB.xpd[day()]=g+n;for(const k of Object.keys(DB.xpd))if(+k<day()-60)delete DB.xpd[k];
-  if(lvl()>l){NEWS.push({t:`Уровень ${lvl()}`,s:"Так держать",i:lvl()});sfx("up")}
-  if(g<goal()&&g+n>=goal())NEWS.push({t:"Цель на день готова",s:`${goal()} очков за сегодня`,i:goal()});
+  if(lvl()>l){T.event("rank_up",{rank:lvl()});NEWS.push({t:`Уровень ${lvl()}`,s:"Так держать",i:lvl()});sfx("up")}
+  if(g<goal()&&g+n>=goal()){T.dayGoal(goal());NEWS.push({t:"Цель на день готова",s:`${goal()} очков за сегодня`,i:goal()})}
   awards();return n}
-function awards(){for(const a of AW)if(!DB.aw[a[0]]&&a[4]()){DB.aw[a[0]]=day();NEWS.push({t:a[1],s:"Новая награда",i:`<img src="/img/aw/${a[0]}.webp" alt="">`})}}
+function awards(){for(const a of AW)if(!DB.aw[a[0]]&&a[4]()){DB.aw[a[0]]=day();T.event("award_unlock",{award_id:a[0]});NEWS.push({t:a[1],s:"Новая награда",i:`<img src="/img/aw/${a[0]}.webp" alt="">`})}}
 const newsHtml=()=>{const h=NEWS.map(n=>`<div class="card news">${medal(n.i)}<div><b>${n.t}</b><span>${n.s}</span></div></div>`).join("");return h};
 // в режимах без экрана итогов радость показываем сразу
 const pop=()=>{if(NEWS.length&&!["run","flash"].includes(V.v)){const n=NEWS.shift();NEWS=[];toast(n.t)}};
@@ -449,7 +451,7 @@ const starred=s=>s.cards.filter(c=>!DB.prefs.starred||c.st);
 function none(v,id){V={v,id,none:1};render()}
 const noneView=()=>`${top({cards:"Карточки",learn:"Заучивание",write:"Письмо"}[V.v],"set")}</div><div class="fin">${total(0,"Избранных слов нет","","В этом наборе ни одно слово не отмечено звёздочкой")}<div class="btns"><button class="btn co big" data-a="allw">Учить все слова</button><button class="btn ghost big" data-a="nav" data-to="set">К набору</button></div></div>`;
 function startCards(id,ids){const s=setOf(id);let pool=ids?s.cards.filter(c=>ids.includes(c.id)):starred(s);if(!pool.length)return none("cards",id);if(!ids)pool=cap(id,pool,20);
-  V={v:"cards",id,order:(DB.prefs.shuffle?shuffle(pool):pool).map(c=>c.id),i:0,k:[],l:[],hist:[],flip:false};render()}
+  V={v:"cards",id,order:(DB.prefs.shuffle?shuffle(pool):pool).map(c=>c.id),i:0,k:[],l:[],hist:[],flip:false};T.begin(V,"cards",id,"set",V.order.length);render()}
 function cardsView(){
   const s=setOf(V.id),n=V.order.length;
   if(V.i>=n){const p=Math.round(V.k.length/n*100);
@@ -467,7 +469,7 @@ function cardsView(){
   <div class="fbtns"><button class="l" data-a="fc" data-k="0">${I.x}Ещё учу <em>${V.l.length}</em></button><button class="k" data-a="fc" data-k="1">${I.ok}Знаю <em>${V.k.length}</em></button></div>
   <div class="tools"><button data-a="fcUndo" ${V.hist.length?"":"disabled"}>${I.undo}Назад</button><button data-a="pref" data-p="shuffle" aria-pressed="${DB.prefs.shuffle}">${I.mix}Перемешать</button><button data-a="pref" data-p="starred" aria-pressed="${DB.prefs.starred}">${I.star}Избранные</button><button data-a="dir">${I.swap}${tFirst?"Нем → рус":"Рус → нем"}</button></div>`}
 function fcAnswer(know){const s=setOf(V.id),c=cardBy(V.order[V.i]),m=L.mark(DB,c);
-  if(know&&isDue(c))gain(2);else if(know)gain(1);sfx("tap");rep(c,know);if(know)c.lv=2;twins(c);V.hist.push({...L.done(DB,m),know});(know?V.k:V.l).push(c.id);V.i++;V.flip=false;if(!VIRT[s.id])DB.last=s.id;save();render()}
+  if(know&&isDue(c))gain(2);else if(know)gain(1);sfx("tap");rep(c,know);if(know)c.lv=2;twins(c);V.hist.push({...L.done(DB,m),know});(know?V.k:V.l).push(c.id);V.i++;V.flip=false;T.answer(V,know);if(!VIRT[s.id])DB.last=s.id;save();if(V.i>=V.order.length)T.complete(V);render()}
 function bindSwipe(){const el=$("#fc");if(!el)return;let x0=null,dx=0,id=null;const inn=el.querySelector(".in");
   el.addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;x0=e.clientX;dx=0;id=e.pointerId;el.setPointerCapture(id);el.classList.add("drag")});
   el.addEventListener("pointermove",e=>{if(x0===null)return;dx=e.clientX-x0;inn.style.transform=`translateX(${dx}px) rotate(${dx/18}deg)${V.flip?" rotateY(180deg)":""}`;$("#stk").style.opacity=Math.max(0,dx/100);$("#stl").style.opacity=Math.max(0,-dx/100)});
@@ -478,9 +480,9 @@ function bindSwipe(){const el=$("#fc");if(!el)return;let x0=null,dx=0,id=null;co
 
 // ================= LEARN =================
 function startLearn(id,only){const s=setOf(id);const pool=only?only.map(cardBy).filter(Boolean):starred(s);if(!pool.length)return none("learn",id);const use=cap(id,pool,12);
-  V={v:"learn",id,ids:use.map(c=>c.id),stage:Object.fromEntries(use.map(c=>[c.id,c.lv===2?1:0])),last:null,q:null,ans:null,streak:0};nextLearn()}
+  V={v:"learn",id,ids:use.map(c=>c.id),stage:Object.fromEntries(use.map(c=>[c.id,c.lv===2?1:0])),last:null,q:null,ans:null,streak:0};T.begin(V,"learn",id,"set",V.ids.length);nextLearn()}
 function nextLearn(){const s=setOf(V.id);const active=shuffle(V.ids.filter(i=>V.stage[i]<2)).slice(0,7);
-  if(!active.length){V.q=null;render();return}
+  if(!active.length){V.q=null;T.complete(V);render();return}
   let id=active.find(i=>i!==V.last)||active[0];V.last=id;const c=cardBy(id);
   const o=odd(s,c),type=V.stage[id]===0&&o.length?"mc":"wr";
   V.q={id,type,opts:type==="mc"?shuffle([c,...o]).map(x=>x.id):null};V.ans=null;render()}
@@ -498,7 +500,7 @@ function learnView(){const s=setOf(V.id),tot=V.ids.length,done=V.ids.filter(i=>V
   return head+`<div class="qbox run ${a?"ans":""}">${scene(V.q.type==="mc"?"mc":"type",a?a.ok?"ok":"no":"",V.q.type==="mc"?"Выбери перевод":"Переведи",w)}${body}${a?"":dirBtn()}</div>${fb}`}
 function learnAnswer(ok,info){const s=setOf(V.id),c=cardBy(V.q.id),m=L.mark(DB,c);if(ok)gain(V.q.type==="mc"?3:8);sfx(ok?"ok":"no");
   if(ok){V.stage[c.id]++;if(V.stage[c.id]>=2){rep(c,true);c.lv=2}else if(c.lv===0)c.lv=1}else{V.stage[c.id]=0;rep(c,false)}twins(c);
-  V.ans={ok,m:L.done(DB,m),...info};if(!VIRT[s.id])DB.last=s.id;save();render();setTimeout(()=>$("#lnext")?.focus(),30)}
+  T.answer(V,ok);V.ans={ok,m:L.done(DB,m),...info};if(!VIRT[s.id])DB.last=s.id;save();render();setTimeout(()=>$("#lnext")?.focus(),30)}
 
 // ================= TEST =================
 function testView(){const s=setOf(V.id);
@@ -525,12 +527,12 @@ function makeTest(){const s=setOf(V.id),o=V.o,types=["mc","tf","wr"].filter(t=>o
   V.qs=shuffle(s.cards).slice(0,o.n).map((c,i)=>{const x=odd(s,c);let t=types[i%types.length];if(!x.length)t="wr";
     if(t==="mc")return{t,id:c.id,opts:shuffle([c,...x]).map(x=>x.id)};
     if(t==="tf")return{t,id:c.id,show:Math.random()<.5?c.id:x[0].id};return{t,id:c.id}});
-  V.qs=shuffle(V.qs);V.ans={};V.done=false;render();window.scrollTo(0,0)}
+  V.qs=shuffle(V.qs);V.ans={};V.done=false;T.begin(V,"test",V.id,"set",V.qs.length);render();window.scrollTo(0,0)}
 
 // ================= MATCH =================
 let timer=null;
 function startMatch(){const s=setOf(V.id);const cs=[];for(const c of shuffle(s.cards))if(cs.length<6&&!cs.some(x=>x.t===c.t||near(x,c)))cs.push(c);
-  V.tiles=shuffle(cs.flatMap(c=>[{id:c.id,txt:c.t,k:c.id+"t"},{id:c.id,txt:c.d,k:c.id+"d"}]));V.gone={};V.sel=null;V.t0=Date.now();V.pen=0;V.end=null;render();tickMatch()}
+  V.tiles=shuffle(cs.flatMap(c=>[{id:c.id,txt:c.t,k:c.id+"t"},{id:c.id,txt:c.d,k:c.id+"d"}]));V.gone={};V.sel=null;V.t0=Date.now();V.pen=0;V.end=null;T.begin(V,"match",V.id,V.from||"set",cs.length);render();tickMatch()}
 function tickMatch(){clearInterval(timer);timer=setInterval(()=>{const e=$("#clock");if(!e||V.v!=="match"||V.end){clearInterval(timer);return}e.textContent=fmt(Date.now()-V.t0+V.pen)},100)}
 const fmt=ms=>(ms/1000).toFixed(1)+" с";
 function matchView(){const s=setOf(V.id),best=DB.best[s.id];
@@ -541,11 +543,11 @@ function matchView(){const s=setOf(V.id),best=DB.best[s.id];
   <div class="mgrid g-match">${V.tiles.map(t=>`<button class="tile ${t.k.endsWith("t")?"":"ru"} ${V.gone[t.id]?"gone":""} ${V.sel===t.k?"sel":""}" data-a="tile" data-k="${t.k}" lang="${t.k.endsWith("t")?"de":"ru"}">${t.k.endsWith("t")?dw(t.txt):esc(t.txt)}</button>`).join("")}</div>`}
 function tile(k){const t=V.tiles.find(x=>x.k===k);if(!V.sel){V.sel=k;render();return}if(V.sel===k){V.sel=null;render();return}
   const a=V.tiles.find(x=>x.k===V.sel);
-  if(a.id===t.id){V.gone[t.id]=1;V.sel=null;if(Object.keys(V.gone).length*2===V.tiles.length){V.end=Date.now()-V.t0+V.pen;const s=setOf(V.id);if(!DB.best[s.id]||V.end<DB.best[s.id])DB.best[s.id]=V.end;V.got=gain(V.tiles.length*2);sfx("up");save()}else sfx("ok");render()}
-  else{sfx("no");V.pen+=1000;const ks=[V.sel,k];V.sel=null;render();ks.forEach(x=>document.querySelector(`[data-k="${x}"]`)?.classList.add("bad"))}}
+  if(a.id===t.id){V.gone[t.id]=1;V.sel=null;T.answer(V,true);if(Object.keys(V.gone).length*2===V.tiles.length){V.end=Date.now()-V.t0+V.pen;const s=setOf(V.id);if(!DB.best[s.id]||V.end<DB.best[s.id])DB.best[s.id]=V.end;V.got=gain(V.tiles.length*2);sfx("up");save();T.complete(V,!V.pen)}else sfx("ok");render()}
+  else{sfx("no");V.pen+=1000;T.answer(V,false);const ks=[V.sel,k];V.sel=null;render();ks.forEach(x=>document.querySelector(`[data-k="${x}"]`)?.classList.add("bad"))}}
 
 // ================= WRITE (spell) =================
-function startWrite(id){const s=setOf(id);const p=starred(s);if(!p.length)return none("write",id);V={v:"write",id,order:shuffle(cap(id,p,15)).map(c=>c.id),i:0,ok:0,ans:null};render()}
+function startWrite(id){const s=setOf(id);const p=starred(s);if(!p.length)return none("write",id);V={v:"write",id,order:shuffle(cap(id,p,15)).map(c=>c.id),i:0,ok:0,ans:null};T.begin(V,"write",id,"set",V.order.length);render()}
 function writeView(){const s=setOf(V.id),n=V.order.length;
   if(V.i>=n){const p=Math.round(V.ok/n*100);return`${top("Письмо","set")}</div><div class="fin">${total(p>=60,"Раунд окончен",p+"%",`${V.ok} из ${n} без ошибок`)}<button class="btn co big" data-a="mode" data-m="write" data-id="${s.id}">Ещё раунд</button></div>`}
   const c=cardBy(V.order[V.i]),a=V.ans;
@@ -601,9 +603,9 @@ function saveEdit(how){const rows=V.rows.filter(r=>r.t.trim()&&r.d.trim()),nn=r=
     if(how==="new")for(const r of chg)old[r.id]={st:old[r.id].st,lv:0};
     s.title=title;s.cards=rows.map(r=>({...(old[r.id]||{lv:0,st:false}),n:undefined,id:r.id,t:r.t.trim(),d:r.d.trim(),...nn(r)}))}
   else{s={id:uid(),title,at:Date.now(),cards:rows.map(r=>({id:r.id,t:r.t.trim(),d:r.d.trim(),lv:0,st:false,...nn(r)}))};DB.sets.unshift(s)}
-  if(!VIRT[s.id])DB.last=s.id;V.id=s.id;V.modal=0;
+  const made=!V.id;if(!VIRT[s.id])DB.last=s.id;V.id=s.id;V.modal=0;
   // не записалось: остаёмся в редакторе со всем введённым
-  if(!save()&&!ls.off){render();scrollTo(0,0);return toast("Не сохранилось")}toast("Сохранено");go("set",{id:s.id})}
+  if(!save()&&!ls.off){render();scrollTo(0,0);return toast("Не сохранилось")}if(made)T.event("set_create",{words_count:s.cards.length});toast("Сохранено");go("set",{id:s.id})}
 
 // ================= SETTINGS =================
 // голос для своих слов: слова сайта уже озвучены, для остальных движок качается по кнопке
@@ -616,7 +618,7 @@ const phoneBox=()=>`<div class="rbox" role="status">${phone.app?"":`<h2>На т�
  :`<p class="muted">Приходят раз в день и только если ты ещё не занимался.</p><label class="hr">Когда<select data-a-change="remind" ${phone.busy?"disabled":""}><option value="-1">Не напоминать</option>${[...Array(24).keys()].filter(h=>h>6).map(h=>`<option value="${h}" ${phone.hour===h?"selected":""}>${h}:00</option>`).join("")}</select></label>${phone.busy?`<p class="muted">Включаю…</p>`:phone.err?`<p class="accerr">${phone.err}</p>`:""}`}</div>`;
 const voiceOffer=cs=>voice.can&&voice.state!=="on"&&cs.some(c=>!hasClip(c.t))?`<div class="card voff" ${voice.known?"":"hidden"}><h2>Озвучка твоих слов</h2>${voiceBox()}</div>`:"";
 let wasLoad=false;
-onVoice(()=>{document.querySelectorAll(".voff").forEach(x=>{x.hidden=voice.state==="on"});document.querySelectorAll(".vbox").forEach(x=>{x.outerHTML=voiceBox()});if(voice.state==="on"&&wasLoad)toast("Голос готов");wasLoad=voice.state==="load"});
+onVoice(()=>{document.querySelectorAll(".voff").forEach(x=>{x.hidden=voice.state==="on"});document.querySelectorAll(".vbox").forEach(x=>{x.outerHTML=voiceBox()});if(voice.state==="on"&&wasLoad){T.event("voice_download");toast("Голос готов")};wasLoad=voice.state==="load"});
 // ================= АККАУНТ =================
 const accState=()=>`<p class="muted accs" role="status">${{sync:"Сохраняю…",ok:"Всё сохранено в аккаунте.",wait:"Есть изменения с другого устройства. Объединю их, когда закончишь занятие.",big:"Слов слишком много, в аккаунт не помещаются. Они остались в этом браузере, сохрани копию ниже.",err:"Нет связи. Сохраню, как только появится интернет."}[cloud.state]||""}</p>`;
 // вход и регистрация: две страницы с одной формой
@@ -635,7 +637,7 @@ function lvAsk(l){const pool=lvPool(l);return shuffle(pool.slice()).slice(0,LN).
 const lvRight=l=>V.res.filter(r=>r.l===l&&r.ok).length;
 function lvPick(o){if(V.pick!=null)return;const q=V.qs[V.i],ok=o===q.c[2];V.pick=o;V.res.push({l:q.l,ok,c:q.c});sfx(ok?"ok":"no");render();
   const at=V;setTimeout(()=>{if(V===at)lvNext()},ok?600:1500)}
-function lvNext(){if(V.pick==null)return;V.pick=null;V.i++;if(V.i===V.qs.length){const l=V.qs.at(-1).l,nx=LV[LV.indexOf(l)+1];if(nx&&lvRight(l)>=LOK)V.qs.push(...lvAsk(nx));else{V.end=1;sfx("up")}}render();if(V.end)scrollTo(0,0)}
+function lvNext(){if(V.pick==null)return;V.pick=null;V.i++;if(V.i===V.qs.length){const l=V.qs.at(-1).l,nx=LV[LV.indexOf(l)+1];if(nx&&lvRight(l)>=LOK)V.qs.push(...lvAsk(nx));else{V.end=1;const n=V.res.filter(r=>r.ok).length;T.levelTest(LV[LV.filter(l=>lvRight(l)>=LOK).length-1],n,V.res.length-n);sfx("up")}}render();if(V.end)scrollTo(0,0)}
 function levelView(){
   if(!V.qs)return`${top("")}</div><section class="today lvh"><div><h1 class="n">Тест на уровень немецкого</h1><p class="sub">До 18 слов, пара минут. Узнаешь свой уровень и какие темы брать</p><button class="btn big" data-a="lvgo">Начать тест</button></div><div class="lvl3" aria-hidden="true">${LV.map(l=>`<span>${l}</span>`).join("")}</div></section>${about("/level")}${tabbar()}`;
   if(!V.end){const q=V.qs[V.i],p=V.pick,r=q.c[2];return`${top("Тест на уровень","level")}<span class="chip">${V.i+1}</span></div><div class="pbar"><i style="width:${V.i/(LN*LV.length)*100}%"></i></div>
@@ -672,7 +674,7 @@ function heat(){const log=DB.log||{},t=day(),wd=(new Date().getDay()+6)%7,from=t
 function meView(){const all=allCards(),k=all.filter(c=>c.lv===2).length,me=cloud.me,
   got=AW.filter(a=>DB.aw[a[0]]).sort((a,b)=>DB.aw[b[0]]-DB.aw[a[0]]),weak=DAILY.filter(g=>missed(g)>0&&GAMES[g].ok(all).length>=GAMES[g].min).sort((a,b)=>missed(b)-missed(a))[0];
   const xp=DB.xp||0,L=lvl(),a=NEED(L),b=NEED(L+1),set=(v,t,on,act)=>`<button data-a="${act}" data-v="${v}" aria-pressed="${on}">${t}</button>`;
-  const hero=`<section class="pfh mehead"><div class="pfn"><span class="ava" aria-hidden="true">${me?esc([...me.login][0].toUpperCase()):NI.user}</span><div><h1>${me?esc(me.login):"Гость"}</h1>${me?accState():`<p>Слова хранятся только в этом браузере</p>`}</div></div>
+  const hero=`<section class="pfh mehead"><div class="pfn"><span class="ava" aria-hidden="true">${me?esc([...me.login][0].toUpperCase()):NI.user}</span><div><h1${me?` class="ym-hide-content"`:""}>${me?esc(me.login):"Гость"}</h1>${me?accState():`<p>Слова хранятся только в этом браузере</p>`}</div></div>
    ${me?"":`<div class="meb"><button class="btn" data-a="authto" data-to="signup">Создать аккаунт</button><button class="btn ghost" data-a="authto" data-to="login">Войти</button></div>`}
    ${rookie()?`<div class="pfl"><p>Здесь появятся выученные слова, дни подряд и награды. Всё начнётся с первой тренировки.</p><button class="btn co" data-a="game" data-g="train" data-id="all" data-from="home">Начать</button></div>`
    :`<div class="pfl"><p><b>Уровень ${L}</b><span>ещё ${plural(b-xp,"очко","очка","очков")} до следующего</span></p><div class="pfb"><i style="width:${Math.max(4,(xp-a)/(b-a)*100)}%"></i></div></div>
@@ -687,7 +689,7 @@ function meView(){const all=allCards(),k=all.filter(c=>c.lv===2).length,me=cloud
    <div><b>Звук</b><span class="muted">озвучка слов и сигналы</span><div class="setg two">${[["Включён",!DB.prefs.mute],["Выключен",!!DB.prefs.mute]].map(([n,on])=>`<button data-a="${on?"":"mute"}" aria-pressed="${on}">${n}</button>`).join("")}</div></div></div>
   <div class="whys faq pmore">${pd("На телефон и напоминания","",phoneBox())}${voice.can?pd("Голос для своих слов","",voiceBox()):""}</div>
   <div class="sec"><h2>${me?"Аккаунт и данные":"Данные"}</h2></div><div class="whys faq pmore">
-  ${me?`<div id="mailbox">${mailBox()}</div>${pd("Сменить пароль","",`<form class="accf" data-a-submit="pass"><input type="hidden" autocomplete="username" value="${esc(me.login)}"><label>Нынешний пароль<input class="inp" type="password" name="old" autocomplete="current-password" required></label><label>Новый пароль<input class="inp" type="password" name="fresh" minlength="8" autocomplete="new-password" required></label><p class="accerr" role="alert"></p><button class="btn co">Сменить пароль</button></form>`)}`:""}
+  ${me?`<div id="mailbox" class="ym-hide-content">${mailBox()}</div>${pd("Сменить пароль","",`<form class="accf" data-a-submit="pass"><input type="hidden" autocomplete="username" value="${esc(me.login)}"><label>Нынешний пароль<input class="inp" type="password" name="old" autocomplete="current-password" required></label><label>Новый пароль<input class="inp" type="password" name="fresh" minlength="8" autocomplete="new-password" required></label><p class="accerr" role="alert"></p><button class="btn co">Сменить пароль</button></form>`)}`:""}
   ${pd("Резервная копия","",`<p class="muted">${me?"Слова и прогресс и так сохраняются в аккаунте. Копия пригодится, если захочешь вернуться назад.":"Сохрани копию, чтобы не потерять слова, или войди в аккаунт."}</p><button class="btn co" data-a="copy">Скопировать копию</button><label class="pre">Восстановить из копии<textarea id="rs" class="inp" placeholder="Вставь сюда скопированную копию"></textarea></label><button class="btn ghost" data-a="restore">Восстановить</button>`)}
   ${pd("Сбросить прогресс","",`<p class="muted">Очки, награды и повторения начнутся с нуля. Сами слова останутся.</p><button class="btn ghost danger" data-a="resetp">Сбросить прогресс, очки и награды</button>`)}
   ${me?pd("Удалить аккаунт","",`<p class="muted">Логин, слова и прогресс сотрутся на сервере и в этом браузере. Вернуть их будет нельзя, поэтому сначала скопируй резервную копию.</p><form class="accf" data-a-submit="delacc">${field("password","Пароль","password",'autocomplete="current-password"')}<p class="accerr" role="alert"></p><button class="btn ghost danger">Удалить навсегда</button></form>`,"delacc"):""}</div>
@@ -704,7 +706,7 @@ function headTags(path){const m=metaOf(path),set=(sel,mk,k,v)=>{let e=document.h
   set("link[rel=canonical]",["link","rel","canonical"],"href",m&&SITE+path);set("meta[name=description]",["meta","name","description"],"content",m?.desc);set("meta[name=robots]",["meta","name","robots"],"content",m?"index,follow,max-image-preview:large":"noindex,follow");return m}
 function syncUrl(){const u=urlOf(),m=headTags(u.split("?")[0]);document.title=m?m.title:({games:"Игры",sets:"Слова",aw:"Награды",import:"Импорт",edit:"Редактор",cat:"Готовые наборы",shared:"Набор по ссылке",login:"Вход",signup:"Регистрация",me:"Профиль",forgot:"Новый пароль",reset:"Новый пароль"}[V.v]||V.id&&setOf(V.id)?.title||"Немецкие слова")+" — Umlautik";
   // из игры или упражнения «Назад» ведёт к разделу, а не в уже закрытый раунд
-  if(u!==here()){const p=isTab(shown)||["cat","shared","me","dev","priv","rules","level"].includes(shown)||shown==="set"&&V.v!=="set";history[p?"pushState":"replaceState"](null,"",u);if(p)window.ym?.(115857224,"hit",location.href)}shown=V.v;at=u}
+  if(u!==here()){const p=isTab(shown)||["cat","shared","me","dev","priv","rules","level"].includes(shown)||shown==="set"&&V.v!=="set";history[p?"pushState":"replaceState"](null,"",u)}shown=V.v;at=u;trackPage(pageKey(u,T.isPublic),V.id&&!T.isPublic(V.id)?"Свой набор":document.title)}
 function openUrl(){clearInterval(timer);NEWS=[];const q=new URLSearchParams(location.search),id=q.get("set"),v=viewAt(),g=q.get("game"),from=isTab(q.get("from"))?q.get("from"):"set";V={v:"home"};
   if(["login","signup","me","dev","priv","level","forgot","reset"].includes(v))return go(v);if(v==="rules"){const r=here().split("?")[0].slice(7);return go("rules",{r:Object.hasOwn(RULES,r)?r:undefined})}if(v==="cat"){const k=here().split("?")[0].slice(9),l=k.toUpperCase(),p=packBy(k)||CATALOG.find(x=>x.id===q.get("pack"));return go("cat",{pack:p?.id,lvl:p?.level||(Object.hasOwn(LEVELS,l)?l:undefined)})}if(v==="shared")return q.get("s")?openShared(q.get("s")):go("home");
   if(v==="import")return openImport();if(v==="edit"&&!id)return openEditor(null);
@@ -716,20 +718,22 @@ function openUrl(){clearInterval(timer);NEWS=[];const q=new URLSearchParams(loca
 const SNAP="wortschatz-view";
 const snap=()=>{try{sessionStorage.setItem(SNAP,JSON.stringify({u:here(),V:{...V,modal:0},NEWS,y:scrollY}))}catch(e){}};
 function boot(){shown="";try{const s=JSON.parse(sessionStorage.getItem(SNAP));
-    if(s&&s.u===here()&&(!s.V.id||setOf(s.V.id))){V=s.V;NEWS=s.NEWS;shown=V.v;if(!mend())render();if(V.v==="flash"&&!V.end)tickFlash();if(V.v==="match"&&V.tiles&&!V.end)tickMatch();scrollTo(0,s.y);return}
+    if(s&&s.u===here()&&(!s.V.id||setOf(s.V.id))){V=s.V;NEWS=s.NEWS;shown=V.v;T.resume(V);if(!mend())render();if(V.v==="flash"&&!V.end)tickFlash();if(V.v==="match"&&V.tiles&&!V.end)tickMatch();scrollTo(0,s.y);return}
+    T.lost(s?.V.sn)
   }catch(e){}
   openUrl()}
-addEventListener("pagehide",snap);document.addEventListener("visibilitychange",()=>{if(document.hidden)snap()});
+// сначала останавливаем часы занятия, потом снимок: в нём уже верное время
+addEventListener("pagehide",()=>{T.hide();snap()});addEventListener("pageshow",e=>{if(e.persisted)T.show()});document.addEventListener("visibilitychange",()=>{if(document.hidden){T.hide();snap()}else T.show()});
 // после закрытой игры в истории два одинаковых адреса подряд, лишний пропускаем
 addEventListener("popstate",()=>{if(here()===at)return history.back();shown=viewAt();openUrl()});
 
 // ================= КУКИ =================
 // Метрика включена, пока её не отключили: см. metrika() в nuxt.config.ts, она читает этот же ключ
-const COOK="wortschatz-cookies";let cookNew=" new",cookV;
+const COOK=COOKIE_KEY;let cookNew=" new",cookV;
 const cook=()=>{try{return cookV??localStorage.getItem(COOK)}catch(e){return cookV}};
 const cookBar=()=>`<section class="cook${cookNew}" aria-label="Куки"><i aria-hidden="true"></i><div><b>На сайте есть куки</b><p>Яндекс Метрика считает посещения, чтобы было видно, что неудобно. Её можно отключить. <a href="/privacy" data-a="tab" data-to="priv">Подробнее</a></p></div><div class="btns"><button class="btn co" data-a="cook" data-v="1">Хорошо</button><button class="btn ghost" data-a="cook" data-v="0">Отключить</button></div></section>`;
 function setCook(v){cookV=v;try{localStorage.setItem(COOK,v)}catch(e){}
-  if(v==="1")window.metrika?.();else{for(const c of document.cookie.split("; "))if(/^_ym/.test(c))for(const d of ["",";domain=."+location.hostname])document.cookie=c.split("=")[0]+"=;max-age=0;path=/"+d;if(window.ym)return location.reload()}
+  if(v==="1"){window.metrika?.();T.init(host)}else{for(const c of document.cookie.split("; "))if(/^_ym/.test(c))for(const d of ["",";domain=."+location.hostname])document.cookie=c.split("=")[0]+"=;max-age=0;path=/"+d;if(window.ym)return location.reload()}
   if(V.v==="priv"){const y=scrollY;render();scrollTo(0,y);toast(v==="1"?"Статистика включена":"Статистика отключена")}else $(".cook")?.remove()}
 
 const lostBar=()=>`<section class="card lost" role="alert"><b>${ls.off?"Прогресс не сохранится":"Браузер не сохранил изменения"}</b><p>${ls.off?"Браузер запретил сайту хранить данные. Заниматься можно, но после закрытия вкладки всё пропадёт.":"Похоже, кончилось место. Освободи его и повтори или скачай копию, чтобы ничего не потерять."}</p><div class="btns">${ls.off?"":`<button class="btn co" data-a="again">Повторить</button>`}<button class="btn ghost" data-a="dl">Скачать копию</button></div></section>`;
@@ -743,7 +747,7 @@ function mend(){const w=L.heal(V,id=>!!cardBy(id));if(!w)return false;
 function render(){
   // экран, который сейчас показать нельзя, заменяем до отрисовки
   if((V.v==="login"||V.v==="signup")&&cloud.me)V={v:"me"};else if(V.v==="set"&&!setOf(V.id))V={v:"home"};
-  const v=V.v;app.classList.toggle("enter",shown!==v);syncUrl();document.documentElement.dataset.theme=DB.prefs.theme||"light";const tc=$("meta[name=theme-color]");if(tc)tc.content=isDark()?"#05151b":"#f3f5f7";
+  const v=V.v;app.classList.toggle("enter",shown!==v);syncUrl();T.view(V);document.documentElement.dataset.theme=DB.prefs.theme||"light";const tc=$("meta[name=theme-color]");if(tc)tc.content=isDark()?"#05151b":"#f3f5f7";
   app.innerHTML=V.none?noneView():isTab(v)?home():v==="set"?setPage():v==="cards"?cardsView():v==="learn"?learnView():v==="test"?testView():v==="match"?matchView():v==="write"?writeView():v==="edit"?editView():v==="import"?importView():v==="run"?runView():v==="flash"?flashView():v==="cat"?catView():v==="shared"?sharedView():v==="login"||v==="signup"?loginView():v==="me"?meView():v==="level"?levelView():v==="forgot"?forgotView():v==="reset"?resetView():v==="rules"?`${top(V.r?"Правила":"",V.r?"rules":"home")}</div><div class="shead cath"><h1>${metaOf(urlOf()).h1}</h1></div>${about(urlOf())}${tabbar()}`:v==="dev"||v==="priv"?`${top("")}</div>${about(PATHS[v])}${tabbar()}`:home();
   if(calm()||["login","signup","import","edit","forgot","reset"].includes(v))app.insertAdjacentHTML("beforeend",footer());
   document.body.classList.toggle("play",v==="run"&&!!V.q.length||v==="flash"&&!V.end||["cards","learn","write"].includes(v)||v==="match"&&!!V.tiles&&!V.end||v==="level"&&!!V.qs&&!V.end);document.body.classList.toggle("wide",v==="import");document.body.classList.toggle("hasbar",calm());fit();pop();
@@ -758,10 +762,10 @@ const sure=(e,m)=>{if(e.dataset.sure)return true;e.dataset.sure="1";toast(m)};
 const file=x=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([x],{type:"application/json"}));a.download="kopiya-slov.json";a.click();toast("Копия сохранена файлом")};
 const H={...RH,allw:()=>{DB.prefs.starred=false;save();H.mode({dataset:{id:V.id,m:V.v}})},dl:()=>file(JSON.stringify(DB)),again:()=>{if(V.v==="edit")return saveEdit();toast(store()?"Сохранено":"Не сохранилось");render()},cook:e=>setCook(e.dataset.v),
  rule:e=>go("rules",{r:e.dataset.v}),chmail:()=>{V.chm=1;$("#mailbox").innerHTML=mailBox()},
- lvgo:()=>go("level",{qs:lvAsk("A1"),i:0,res:[],pick:null}),lvp:e=>lvPick(e.dataset.o),
+ lvgo:()=>{T.event("level_test_start");go("level",{qs:lvAsk("A1"),i:0,res:[],pick:null})},lvp:e=>lvPick(e.dataset.o),
  lvshare:()=>{const got=LV.filter(l=>lvRight(l)>=LOK).length,text=got?`Мой словарный запас немецкого примерно ${LV[got-1]}. Проверь свой:`:"Проверяю свой уровень немецкого. Проверь и ты:",url=SITE+"/level";
   if(navigator.share)return void navigator.share({text,url}).catch(()=>{});(navigator.clipboard?.writeText(text+" "+url)??Promise.reject()).then(()=>toast("Скопировано"),()=>toast("Браузер не дал скопировать"))},
- mute:()=>{DB.prefs.mute=!DB.prefs.mute;save();render();sfx("ok")},theme:e=>{DB.prefs.theme=e.dataset.v;save();const y=scrollY;render();scrollTo(0,y)},goal:e=>{DB.prefs.goal=+e.dataset.v;save();const y=scrollY;render();scrollTo(0,y)},
+ mute:()=>{DB.prefs.mute=!DB.prefs.mute;T.event("setting_change",{setting:"sound",value:DB.prefs.mute?"off":"on"});save();render();sfx("ok")},theme:e=>{DB.prefs.theme=e.dataset.v;T.event("setting_change",{setting:"theme",value:e.dataset.v});save();const y=scrollY;render();scrollTo(0,y)},goal:e=>{DB.prefs.goal=+e.dataset.v;T.event("setting_change",{setting:"daily_goal",value:DB.prefs.goal});save();const y=scrollY;render();scrollTo(0,y)},
  nav:e=>{clearInterval(timer);NEWS=[];const id=V.id;if(e.dataset.to==="cat")return go("cat",{lvl:V.lvl});e.dataset.to==="set"&&id?go("set",{id}):go(isTab(e.dataset.to)||["rules","level"].includes(e.dataset.to)?e.dataset.to:"home")},tab:(e,ev)=>{if(ev.metaKey||ev.ctrlKey)return;ev.preventDefault();NEWS=[];sfx("tap");go(e.dataset.to)},
  wd:()=>{V.wd=1;const y=scrollY;render();scrollTo(0,y);auto(cardBy(DB.plan.w).t)},
  smart:e=>go("set",{id:"all",f:e.dataset.f}),
@@ -769,24 +773,24 @@ const H={...RH,allw:()=>{DB.prefs.starred=false;save();H.mode({dataset:{id:V.id,
  mo:()=>{V.mo=!V.mo;const y=scrollY;render();scrollTo(0,y)},
  filt:e=>{V.f=e.dataset.f;V.n=30;const y=scrollY;render();scrollTo(0,y)},more:()=>{V.n=(V.n||30)+30;$("#terms").innerHTML=V.v==="sets"?setsBody():termList(pickList())},
  mode:e=>{const id=e.dataset.id,m=e.dataset.m;if(!setOf(id)?.cards.length)return go("set",{id});if(!VIRT[id])DB.last=id;save();if(m==="cards")startCards(id);else if(m==="learn")startLearn(id);else if(m==="test")go("test",{id});else if(m==="match")go("match",{id,from:e.dataset.from});else startWrite(id);window.scrollTo(0,0)},
- say:e=>speak(e.dataset.t,e.dataset.s&&e.dataset.s==="1"),up:()=>scrollTo({top:0,behavior:"smooth"}),
+ say:e=>{T.audio(e.dataset.s==="1");speak(e.dataset.t,e.dataset.s&&e.dataset.s==="1")},up:()=>scrollTo({top:0,behavior:"smooth"}),
  star:e=>{for(const s of DB.sets){const c=s.cards.find(x=>x.id===e.dataset.c);if(c)c.st=!c.st}save();const y=scrollY;render();scrollTo(0,y)},
  fc:e=>fcAnswer(e.dataset.k==="1"),
- fcUndo:()=>{const h=V.hist.pop();if(!h)return;L.undo(DB,cardBy(h.id),h);(h.know?V.k:V.l).pop();V.i--;V.flip=false;save();render()},
+ fcUndo:()=>{const h=V.hist.pop();if(!h)return;L.undo(DB,cardBy(h.id),h);(h.know?V.k:V.l).pop();V.i--;V.flip=false;T.answer(V,h.know,-1);save();render()},
  cardsAgain:()=>startCards(V.id,V.l.slice()),
  pref:e=>{const p=e.dataset.p;DB.prefs[p]=!DB.prefs[p];save();startCards(V.id)},
  dir:()=>{DB.prefs.dir=DB.prefs.dir==="td"?"dt":"td";save();if(V.v==="cards")startCards(V.id);else if(V.v==="learn"){V.ans=null;nextLearn()}else{V.ans=null;render()}},
  lmc:e=>learnAnswer(e.dataset.o===V.q.id,{pick:e.dataset.o}),
  lskip:()=>learnAnswer(false,{}),
- lover:()=>{const c=cardBy(V.q.id);V.stage[c.id]=2;L.undo(DB,c,V.ans.m);rep(c,true);c.lv=2;twins(c);V.ans={ok:true};save();render()},
+ lover:()=>{const c=cardBy(V.q.id);V.stage[c.id]=2;L.undo(DB,c,V.ans.m);rep(c,true);c.lv=2;twins(c);V.ans={ok:true};T.answer(V,false,-1);T.answer(V,true);save();render()},
  lnext:()=>nextLearn(),
- learnReset:()=>{for(const id of Object.keys(V.stage))V.stage[id]=0;nextLearn()},
+ learnReset:()=>{for(const id of Object.keys(V.stage))V.stage[id]=0;T.begin(V,"learn",V.id,"set",V.ids.length);nextLearn()},
  tn:e=>{V.o.n=+e.dataset.v;render()},tstart:()=>makeTest(),tbad:()=>{startLearn(V.id,V.qs.filter((q,i)=>!grade(q,V.ans[i])).map(q=>q.id));scrollTo(0,0)},tnew:()=>{V.qs=null;render()},
  tans:e=>{V.ans[+e.dataset.i]=e.dataset.v;render()},
- tcheck:()=>{const s=setOf(V.id);V.done=true;gain(V.qs.filter((q,i)=>grade(q,V.ans[i])).length*4);sfx("up");V.qs.forEach((q,i)=>{if(!grade(q,V.ans[i])){rep(cardBy(q.id),false)}else if(q.t==="wr")rep(cardBy(q.id),true)});if(!VIRT[s.id])DB.last=s.id;save();render();window.scrollTo(0,0)},
+ tcheck:()=>{const s=setOf(V.id);V.done=true;const good=V.qs.filter((q,i)=>grade(q,V.ans[i])).length;T.answer(V,true,good);T.answer(V,false,V.qs.length-good);gain(good*4);sfx("up");V.qs.forEach((q,i)=>{if(!grade(q,V.ans[i])){rep(cardBy(q.id),false)}else if(q.t==="wr")rep(cardBy(q.id),true)});if(!VIRT[s.id])DB.last=s.id;save();T.complete(V);render();window.scrollTo(0,0)},
  mstart:()=>startMatch(),tile:e=>tile(e.dataset.k),
- wskip:()=>{V.ans={ok:false};const c=cardBy(V.order[V.i]);rep(c,false);save();render();setTimeout(()=>$("#wnext")?.focus(),30)},
- wnext:()=>{V.i++;V.ans=null;render()},
+ wskip:()=>{V.ans={ok:false};T.answer(V,false);const c=cardBy(V.order[V.i]);rep(c,false);save();render();setTimeout(()=>$("#wnext")?.focus(),30)},
+ wnext:()=>{V.i++;V.ans=null;if(V.i>=V.order.length)T.complete(V);render()},
  new:()=>openEditor(null),import:()=>openImport(),edit:e=>openEditor(e.dataset.id),
  eimp:()=>openImport(V),iback:()=>{if(V.ed){V=V.ed;render()}else go("sets")},
  ipaste:async()=>{try{const t=await navigator.clipboard.readText();if(!t.trim())return toast("Буфер пуст");if(V.v!=="import")return;V.txt=t;impParse();render()}catch(e){toast("Браузер не дал доступ, вставь вручную");$("textarea")?.focus()}},
@@ -795,31 +799,31 @@ const H={...RH,allw:()=>{DB.prefs.starred=false;save();H.mode({dataset:{id:V.id,
    if(V.ed){V=V.ed;V.rows=V.rows.filter(r=>r.t.trim()||r.d.trim()).concat(g.map(x=>({n:"",...x})));toast("Добавлено, не забудь сохранить");return render()}
    const cs=g.map(x=>({...x,lv:0,st:false}));let s=V.to!=="new"&&setOf(V.to);
    if(s)s.cards.push(...cs);else{s={id:uid(),title:V.title.trim()||"Импорт "+new Date().toLocaleDateString("ru",{day:"numeric",month:"long"}),at:Date.now(),cards:cs};DB.sets.unshift(s)}
-   DB.last=s.id;save();toast(`Добавлено: ${cs.length}`);go("set",{id:s.id})},
+   DB.last=s.id;save();T.event("import_complete",{words_count:cs.length});toast(`Добавлено: ${cs.length}`);go("set",{id:s.id})},
  erow:()=>{V.rows.push({id:uid(),t:"",d:""});render();const ins=app.querySelectorAll(".erow input");ins[ins.length-2]?.focus()},
  edel:e=>{V.rows.splice(+e.dataset.i,1);render()},
  esave:e=>saveEdit(e.dataset.m),
  edelset:e=>{if(e.dataset.sure!=="1"){e.dataset.sure="1";e.textContent="Нажми ещё раз, чтобы удалить";return}
-   DB.sets=DB.sets.filter(s=>s.id!==V.id);save();go("sets")},
- cat:e=>go("cat",{lvl:e.dataset.v}),lvl:e=>{V.lvl=e.dataset.v;render()},pack:e=>go("cat",{pack:e.dataset.id,lvl:V.lvl}),
+   DB.sets=DB.sets.filter(s=>s.id!==V.id);save();T.removed(V.id);go("sets")},
+ cat:e=>{T.levelPick(e.dataset.v);go("cat",{lvl:e.dataset.v})},lvl:e=>{T.levelPick(e.dataset.v);V.lvl=e.dataset.v;render()},pack:e=>go("cat",{pack:e.dataset.id,lvl:V.lvl}),
  // убрать из изучаемого: набор или слово. Если есть что терять, просим нажать второй раз
  drop:e=>{const id=e.dataset.id;if(setOf(id).cards.some(c=>!isNew(c))||!CATALOG.some(p=>p.id===id))if(!sure(e,"Нажми ещё раз: набор уйдёт вместе с прогрессом"))return;
-   DB.sets=DB.sets.filter(s=>s.id!==id);save();toast("Набор убран");if(V.v==="cat"){const y=scrollY;render();scrollTo(0,y)}else go("sets")},
+   DB.sets=DB.sets.filter(s=>s.id!==id);save();T.removed(id);toast("Набор убран");if(V.v==="cat"){const y=scrollY;render();scrollTo(0,y)}else go("sets")},
  wdel:e=>{const c=cardBy(e.dataset.c);if(!sure(e,"Нажми ещё раз, чтобы убрать слово"))return;
    // в наборе убираем только из него, в общих списках отовсюду
    const own=V.v==="set"&&!VIRT[V.id];for(const s of DB.sets)if(!own||s.id===V.id)s.cards=s.cards.filter(x=>!sameWord(x,c));save();toast("Слово убрано");const y=scrollY;render();scrollTo(0,y)},
- take:e=>{const y=scrollY;take(e.dataset.id);sfx("ok");toast("Набор добавлен");render();scrollTo(0,y)},
- takes:()=>{const p=V.p,id="sh-"+V.s;if(!p||has(id))return;DB.sets.unshift({id,title:p.title,at:Date.now(),cards:p.cards.map(([t,d,n])=>({id:uid(),t,d,lv:0,st:false,...n?{n}:{}}))});save();sfx("ok");toast("Набор добавлен");go("set",{id})},
+ take:e=>{const y=scrollY;take(e.dataset.id);T.added(e.dataset.id,setOf(e.dataset.id).cards.length);sfx("ok");toast("Набор добавлен");render();scrollTo(0,y)},
+ takes:()=>{const p=V.p,id="sh-"+V.s;if(!p||has(id))return;DB.sets.unshift({id,title:p.title,at:Date.now(),cards:p.cards.map(([t,d,n])=>({id:uid(),t,d,lv:0,st:false,...n?{n}:{}}))});save();T.event("shared_set_add",{words_count:p.cards.length});sfx("ok");toast("Набор добавлен");go("set",{id})},
  share:async e=>{if(!cloud.me){go("login",{next:V.id});return toast("Войди, чтобы делиться наборами")}const s=setOf(V.id);if(!s.cards.length)return toast("В наборе пока нет слов");e.disabled=true;
-  try{const {id}=await api("share",{method:"POST",body:{set:s.id,title:s.title,cards:s.cards.map(c=>[c.t,c.d,raw(c)])}});if(V.id!==s.id)return;V.link=location.origin+"/shared?s="+id;V.modal="share";render()}catch(x){e.disabled=false;toast(x.status===401?"Войди в аккаунт ещё раз":"Не получилось. Проверь интернет")}},
+  try{const {id}=await api("share",{method:"POST",body:{set:s.id,title:s.title,cards:s.cards.map(c=>[c.t,c.d,raw(c)])}});T.event("set_share",{words_count:s.cards.length});if(V.id!==s.id)return;V.link=location.origin+"/shared?s="+id;V.modal="share";render()}catch(x){e.disabled=false;toast(x.status===401?"Войди в аккаунт ещё раз":"Не получилось. Проверь интернет")}},
  shcopy:()=>{if(navigator.share)return void navigator.share({title:setOf(V.id).title,url:V.link}).catch(()=>{});(navigator.clipboard?.writeText(V.link)??Promise.reject()).then(()=>toast("Ссылка скопирована"),()=>{$("#shl").select();toast("Выдели и скопируй вручную")})},
  shoff:()=>api("share?set="+encodeURIComponent(V.id),{method:"DELETE"}).then(()=>{V.modal=0;render();toast("Ссылка больше не работает")},()=>toast("Не получилось. Проверь интернет")),
- inst:()=>install(),
+ inst:()=>install().then(()=>{if(phone.app)T.event("pwa_install")}),
  acc:()=>go("me"),authto:e=>go(e.dataset.to,{next:V.next}),
  logout:async e=>{const sure=e.dataset.sure==="1";e.disabled=true;if(!await logout(sure,forget)){e.disabled=false;e.dataset.sure="1";e.textContent="Не сохранено. Всё равно выйти?"}},
  vget:()=>getVoice(),vdrop:()=>dropVoice(),closeb:()=>{V.modal=0;render()},close:(e,ev)=>{if(ev.target===e){V.modal=0;render()}},
  copy:()=>{const x=JSON.stringify(DB);(navigator.clipboard?.writeText(x)??Promise.reject()).then(()=>toast("Скопировано"),()=>file(x))},
- restore:()=>{const was=DB;try{const s=full(JSON.parse($("#rs").value));if(!s)throw 0;DB=s;seed();setup();save();V={v:"home"};toast("Восстановлено");render()}catch(e){DB=was;toast("Это не похоже на копию")}},
+ restore:()=>{const was=DB;try{const s=full(JSON.parse($("#rs").value));if(!s)throw 0;T.flush();const an=DB.an;DB=s;seed();setup();save();T.replaced(an);V={v:"home"};toast("Восстановлено");render()}catch(e){DB=was;toast("Это не похоже на копию")}},
  resetp:e=>{if(e.dataset.sure!=="1"){e.dataset.sure="1";e.textContent="Нажми ещё раз для сброса";return}DB.sets.forEach(s=>s.cards.forEach(c=>{c.lv=0;delete c.bx;delete c.due;delete c.er}));DB.best={};DB.log={};DB.xp=0;DB.xpd={};DB.aw={};DB.st=null;DB.plan=null;DB.gs={};setup();save();V.modal=0;toast("Прогресс сброшен");render()}};
 document.addEventListener("click",ev=>{const e=ev.target.closest("[data-a]");if(!e||!app.contains(e))return;const f=H[e.dataset.a];if(f){if(e.tagName==="A"){if(ev.metaKey||ev.ctrlKey||ev.shiftKey)return;ev.preventDefault()}if(e.dataset.a!=="close")ev.stopPropagation();f(e,ev)}});
 document.addEventListener("submit",ev=>{const f=ev.target.closest("[data-a-submit]");if(!f)return;ev.preventDefault();const k=f.dataset.aSubmit;
@@ -833,16 +837,16 @@ document.addEventListener("submit",ev=>{const f=ev.target.closest("[data-a-submi
     delacc:()=>dropAccount(f.elements.password.value).then(m=>{if(!m){acct=null;go("home");toast("Аккаунт удалён")}return m})}[k];
   if(act){const b=f.querySelector(".btn"),say=f.querySelector(".accerr");if(b.disabled)return;b.disabled=true;say.textContent="";act().then(m=>{b.disabled=false;say.textContent=m});return}
   if(k==="login"){const b=f.querySelector(".btn"),say=f.querySelector(".accerr"),mail=f.elements.login.value.trim();if(b.disabled)return;b.disabled=true;say.textContent="";
-    const next=V.next;login(mail,f.elements.password.value,V.v==="signup").then(m=>{b.disabled=false;say.textContent=m;if(!m)next&&setOf(next)?go("set",{id:next}):go("me")});return}
+    const next=V.next,reg=V.v==="signup";login(mail,f.elements.password.value,reg).then(m=>{b.disabled=false;say.textContent=m;if(!m)T.event(reg?"signup_complete":"login_complete");if(!m)next&&setOf(next)?go("set",{id:next}):go("me")});return}
   if(k==="lwr"){const v=$("#lin").value;if(!v.trim())return;const c=cardBy(V.q.id);learnAnswer(isRight(v,A(c)),{given:v})}
   if(k==="rtype"){const v=$("#rin").value;if(!v.trim())return;const x=checkType(v,cardBy(V.q[0].id));if(x.alt)return toast("Тоже подходит, но загадано другое слово");answerRun(x.ok,{given:v,msg:x.msg})}
-  if(k==="wgo"){const v=$("#win").value;if(!v.trim())return;const c=cardBy(V.order[V.i]);const ok=isRight(v,A(c));V.ans={ok,given:v};if(ok){V.ok++;gain(isDue(c)?15:8)}sfx(ok?"ok":"no");rep(c,ok);
+  if(k==="wgo"){const v=$("#win").value;if(!v.trim())return;const c=cardBy(V.order[V.i]);const ok=isRight(v,A(c));V.ans={ok,given:v};T.answer(V,ok);if(ok){V.ok++;gain(isDue(c)?15:8)}sfx(ok?"ok":"no");rep(c,ok);
     if(DB.prefs.dir==="dt")auto(c.t);save();render();setTimeout(()=>$("#wnext")?.focus(),30)}});
 document.addEventListener("input",ev=>{const e=ev.target,k=e.dataset.aInput;if(!k)return;
   if(k==="er")V.rows[+e.dataset.i][e.dataset.k]=e.value;if(k==="etitle")V.title=e.value;if(k==="srch"){V.qs2=e.value;V.n=30;$("#terms").innerHTML=V.v==="sets"?setsBody():termList(pickList())}if(k==="twr"){V.ans[+e.dataset.i]=e.value;$("#tcnt").textContent=tcnt()}
   if(k==="etxt"){V.txt=e.value;impParse();impFresh()}if(k==="ir"){V.rows[+e.dataset.i][e.dataset.k]=e.value;impFoot()}});
 document.addEventListener("change",ev=>{const e=ev.target,k=e.dataset.aChange;if(!k)return;
-  if(k==="tt")V.o[e.dataset.k]=e.checked;if(k==="ifile")readFile(e.files[0]);if(k==="isep"){V.sep=e.value;impParse();impFresh()}if(k==="iskip"){V.skip=e.checked;impFresh()}if(k==="ito"){V.to=e.value;render()}if(k==="remind")remindAt(+e.value)});
+  if(k==="tt")V.o[e.dataset.k]=e.checked;if(k==="ifile")readFile(e.files[0]);if(k==="isep"){V.sep=e.value;impParse();impFresh()}if(k==="iskip"){V.skip=e.checked;impFresh()}if(k==="ito"){V.to=e.value;render()}if(k==="remind"){const n=+e.value;remindAt(n).then(()=>{if(n>=0&&phone.hour===n&&!phone.err)T.event("reminder_enable")})}});
 for(const n of ["dragover","drop"])document.addEventListener(n,ev=>{if(V.v!=="import"||!ev.dataTransfer?.types.includes("Files"))return;ev.preventDefault();if(n==="drop")readFile(ev.dataTransfer.files[0])});
 document.addEventListener("keydown",ev=>{
   if(ev.key==="Escape"&&V.modal){V.modal=0;return render()}
@@ -864,14 +868,17 @@ document.addEventListener("keydown",ev=>{
   if(V.v==="learn"&&V.q&&!V.ans&&V.q.type==="mc"&&/^[1-4]$/.test(ev.key)){const o=V.q.opts[+ev.key-1];if(o)learnAnswer(o===V.q.id,{pick:o})}});
 // что скачать заранее, чтобы сайт открывался без интернета: картинки и звук слов, которые есть у человека
 const want=()=>({app:["/logo.webp","/favicon.png","/icon-192.png","/manifest.webmanifest",...[...Object.keys(GAMES),"match"].map(k=>`/img/games/${k}.webp`),...AW.map(a=>`/img/aw/${a[0]}.webp`),...[...new Set(Object.values(COVER)),"own"].map(x=>`/img/sets/${x}.webp`)],voice:allCards().filter(c=>hasClip(c.t)).map(c=>clipUrl(c.t))});
-setup();store();boot();startPhone(()=>document.querySelectorAll(".rbox").forEach(x=>{x.outerHTML=phoneBox()}),want);
+// сколько занятия пройдено, в процентах: для аналитики брошенных
+const passed=v=>({run:()=>(v.total-new Set(v.q.map(x=>x.id)).size)/v.total,flash:()=>1-(v.t1-Date.now())/6e4,cards:()=>v.i/v.order.length,write:()=>v.i/v.order.length,learn:()=>v.ids.reduce((a,i)=>a+Math.min(2,v.stage[i]),0)/v.ids.length/2,test:()=>Object.values(v.ans||{}).filter(x=>x?.trim()).length/v.qs?.length,match:()=>Object.keys(v.gone||{}).length*2/v.tiles?.length}[v.v]?.()||0)*100;
+const host={db:()=>DB,view:()=>V,store,day,streak,learned,progress:passed,plan:()=>{if(!allCards().length)return null;const p=dayPlan();return{steps:stepsOf(p),done:p.done}}};
+setup();store();T.init(host);boot();startPhone(()=>document.querySelectorAll(".rbox").forEach(x=>{x.outerHTML=phoneBox()}),want);
 // облако: что отдать, куда положить и когда можно перерисовать экран
 start({get:()=>DB,idle:calm,
-  set:d=>{DB=d&&full(d)||fresh();seed();setup();store();if(calm()){const y=scrollY,m=V.modal;if(V.id&&!setOf(V.id))V={v:"sets",modal:m};render();scrollTo(0,y)}},
+  set:d=>{T.flush();const an=DB.an;DB=d&&full(d)||fresh();seed();setup();store();T.replaced(an);if(calm()){const y=scrollY,m=V.modal;if(V.id&&!setOf(V.id))V={v:"sets",modal:m};render();scrollTo(0,y)}},
   changed:full=>{if(full&&calm()){const y=scrollY;render();scrollTo(0,y)}else document.querySelectorAll(".accs").forEach(x=>{x.outerHTML=accState()})}});
 
 // другая вкладка сохранила прогресс: берём его, чтобы не затереть старым
-addEventListener("storage",e=>{if(e.key!==KEY||!e.newValue)return;load(e.newValue);setup();if(calm()&&!V.modal)render();else if(V.id&&!setOf(V.id))go("home");else mend()});
+addEventListener("storage",e=>{if(e.key!==KEY||!e.newValue)return;const an=DB.an;load(e.newValue);setup();T.replaced(an,false);if(calm()&&!V.modal)render();else if(V.id&&!setOf(V.id))go("home");else mend()});
 // просим браузер не чистить прогресс при нехватке места
 navigator.storage?.persist?.().catch(()=>{});
 // слушатели висят на document, поэтому при правке кода перезагружаем страницу целиком

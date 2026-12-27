@@ -8,8 +8,12 @@ m[i].l=1*new Date();
 for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
 k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
 })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=115857224', 'ym');
-ym(115857224, 'init', {ssr:true, webvisor:true, clickmap:true, ecommerce:"dataLayer", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});};
+var u=location.href.replace(/([?&])s=[^&#]*/,'$1').replace(/([?&]set=)(?!(?:all|hard)(?:&|$))(?:sh-[^&#]*|[a-z0-9]+(?=&|#|$))/,'$1own');
+ym(115857224, 'init', {defer:true, ssr:true, webvisor:true, clickmap:true, ecommerce:"dataLayer", referrer: document.referrer, url: u, accurateTrackBounce:true, trackLinks:true});
+ym(115857224, 'hit', u, {title: document.title, referer: document.referrer});};
 var off;try{off=localStorage['wortschatz-cookies']==='0'}catch(e){}if(!off)metrika();`
+// Первый просмотр отправляем сами и сразу: позже в заголовке вкладки будет название своего набора. Из адреса убраны ссылки на чужие наборы и id своих.
+// Дальше просмотры и цели отправляет app/composables/useAnalytics.ts
 // показывать сайт в рамке может только сама Метрика: без этого не откроются записи вебвизора и карта кликов
 const FRAMES = "frame-ancestors 'self' https://webvisor.com https://*.webvisor.com https://metrika.yandex.ru https://metrika.yandex.com https://metrica.yandex.com"
 

@@ -1,0 +1,772 @@
+{
+	"counter_id": 115857224,
+	"goal_type": "JavaScript-событие",
+	"common_params": [
+		"is_first_session",
+		"days_since_first_visit",
+		"streak_days",
+		"learned_words_total"
+	],
+	"common_params_except": [
+		"audio_play"
+	],
+	"goals": [
+		{
+			"id": "first_topic_add",
+			"name": "Первая тема добавлена",
+			"group": "Активация",
+			"condition": "Человек впервые добавил готовую тему. Один раз на человека",
+			"params": [
+				"topic_id",
+				"level",
+				"words_count"
+			],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": true
+		},
+		{
+			"id": "first_training_start",
+			"name": "Первое занятие начато",
+			"group": "Активация",
+			"condition": "Впервые начато любое занятие: тренировка или игра. Один раз на человека",
+			"params": [
+				"topic_id",
+				"level",
+				"entry_point",
+				"words_count",
+				"attempt_number",
+				"training_type",
+				"game_type"
+			],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": false
+		},
+		{
+			"id": "first_training_complete",
+			"name": "Первое занятие завершено",
+			"group": "Активация",
+			"condition": "Впервые пройдено до конца любое занятие. Один раз на человека",
+			"params": [
+				"topic_id",
+				"level",
+				"entry_point",
+				"words_count",
+				"attempt_number",
+				"duration_seconds",
+				"correct_answers",
+				"wrong_answers",
+				"accuracy",
+				"training_type",
+				"game_type"
+			],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": true
+		},
+		{
+			"id": "training_start",
+			"name": "Тренировка начата",
+			"group": "Тренировки",
+			"condition": "Открыто занятие: тренировка, карточки, заучивание, тест или письмо. Обновление страницы и смена настроек новое занятие не начинают",
+			"params": [
+				"topic_id",
+				"level",
+				"entry_point",
+				"words_count",
+				"attempt_number",
+				"training_type"
+			],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": false
+		},
+		{
+			"id": "training_complete",
+			"name": "Тренировка завершена",
+			"group": "Тренировки",
+			"condition": "Пройдено последнее задание. Один раз на занятие",
+			"params": [
+				"topic_id",
+				"level",
+				"entry_point",
+				"words_count",
+				"attempt_number",
+				"duration_seconds",
+				"correct_answers",
+				"wrong_answers",
+				"accuracy",
+				"training_type"
+			],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": true
+		},
+		{
+			"id": "training_abandon",
+			"name": "Тренировка брошена",
+			"group": "Тренировки",
+			"condition": "Ушёл на другой экран, не закончив, или закрыл вкладку и не вернулся за 30 минут",
+			"params": [
+				"topic_id",
+				"level",
+				"entry_point",
+				"words_count",
+				"attempt_number",
+				"duration_seconds",
+				"correct_answers",
+				"wrong_answers",
+				"accuracy",
+				"progress_percent",
+				"exit_type",
+				"training_type"
+			],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": false
+		},
+		{
+			"id": "review_start",
+			"name": "Повторение начато",
+			"group": "Тренировки",
+			"condition": "Начата тренировка, в которой есть слова, пришедшие по графику повторений. words_count: сколько таких слов",
+			"params": [
+				"topic_id",
+				"level",
+				"entry_point",
+				"words_count",
+				"attempt_number"
+			],
+			"file": "app/game/track.ts",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "review_complete",
+			"name": "Повторение завершено",
+			"group": "Тренировки",
+			"condition": "Такая тренировка пройдена до конца",
+			"params": [
+				"topic_id",
+				"level",
+				"entry_point",
+				"words_count",
+				"attempt_number",
+				"duration_seconds",
+				"correct_answers",
+				"wrong_answers",
+				"accuracy"
+			],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": false
+		},
+		{
+			"id": "game_start",
+			"name": "Игра начата",
+			"group": "Игры",
+			"condition": "Открыта игра",
+			"params": [
+				"topic_id",
+				"level",
+				"entry_point",
+				"words_count",
+				"attempt_number",
+				"game_type"
+			],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": false
+		},
+		{
+			"id": "game_complete",
+			"name": "Игра завершена",
+			"group": "Игры",
+			"condition": "Игра пройдена до конца или в «Молнии» вышло время",
+			"params": [
+				"topic_id",
+				"level",
+				"entry_point",
+				"words_count",
+				"attempt_number",
+				"duration_seconds",
+				"correct_answers",
+				"wrong_answers",
+				"accuracy",
+				"game_type"
+			],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": true
+		},
+		{
+			"id": "game_abandon",
+			"name": "Игра брошена",
+			"group": "Игры",
+			"condition": "Ушёл из игры, не закончив, или закрыл вкладку и не вернулся за 30 минут",
+			"params": [
+				"topic_id",
+				"level",
+				"entry_point",
+				"words_count",
+				"attempt_number",
+				"duration_seconds",
+				"correct_answers",
+				"wrong_answers",
+				"accuracy",
+				"progress_percent",
+				"exit_type",
+				"game_type"
+			],
+			"file": "app/game/track.ts",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "game_perfect",
+			"name": "Игра без ошибок",
+			"group": "Игры",
+			"condition": "Игра завершена без единой ошибки. В «Молнии» нужен хотя бы один верный ответ",
+			"params": [
+				"topic_id",
+				"level",
+				"entry_point",
+				"words_count",
+				"attempt_number",
+				"duration_seconds",
+				"correct_answers",
+				"wrong_answers",
+				"accuracy",
+				"game_type"
+			],
+			"file": "app/game/track.ts",
+			"priority": "низкий",
+			"favorite": false
+		},
+		{
+			"id": "game_restart",
+			"name": "Игра начата заново",
+			"group": "Игры",
+			"condition": "Та же игра с тем же набором запущена сразу после завершённой. Отправляется вместе с game_start",
+			"params": [
+				"topic_id",
+				"level",
+				"entry_point",
+				"words_count",
+				"attempt_number",
+				"game_type"
+			],
+			"file": "app/game/track.ts",
+			"priority": "низкий",
+			"favorite": false
+		},
+		{
+			"id": "catalog_open",
+			"name": "Каталог открыт",
+			"group": "Темы и уровни",
+			"condition": "Открыт список готовых тем",
+			"params": [
+				"entry_point"
+			],
+			"file": "app/game/track.ts",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "topic_open",
+			"name": "Тема открыта",
+			"group": "Темы и уровни",
+			"condition": "Открыта страница готовой темы или её набор. Возврат из занятия по этой же теме не считается",
+			"params": [
+				"topic_id",
+				"level",
+				"entry_point"
+			],
+			"file": "app/game/track.ts",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "topic_add",
+			"name": "Тема добавлена",
+			"group": "Темы и уровни",
+			"condition": "Нажато добавление готовой темы",
+			"params": [
+				"topic_id",
+				"level",
+				"words_count"
+			],
+			"file": "app/game/main.js",
+			"priority": "высокий",
+			"favorite": false
+		},
+		{
+			"id": "topic_remove",
+			"name": "Набор убран",
+			"group": "Темы и уровни",
+			"condition": "Тема или свой набор убраны из изучаемого",
+			"params": [
+				"topic_id",
+				"level"
+			],
+			"file": "app/game/main.js",
+			"priority": "низкий",
+			"favorite": false
+		},
+		{
+			"id": "topic_complete",
+			"name": "Тема выучена",
+			"group": "Темы и уровни",
+			"condition": "Все слова готовой темы стали выученными. Один раз на тему",
+			"params": [
+				"topic_id",
+				"level"
+			],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": true
+		},
+		{
+			"id": "level_select",
+			"name": "Уровень выбран",
+			"group": "Темы и уровни",
+			"condition": "Выбран уровень A1, A2 или B1 на главной или в каталоге",
+			"params": [
+				"level",
+				"entry_point"
+			],
+			"file": "app/game/main.js",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "level_complete",
+			"name": "Уровень выучен",
+			"group": "Темы и уровни",
+			"condition": "Выучены все темы уровня. Один раз на уровень",
+			"params": [
+				"level"
+			],
+			"file": "app/game/track.ts",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "level_test_start",
+			"name": "Тест на уровень начат",
+			"group": "Темы и уровни",
+			"condition": "Нажата кнопка начала теста",
+			"params": [],
+			"file": "app/game/main.js",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "level_test_complete",
+			"name": "Тест на уровень пройден",
+			"group": "Темы и уровни",
+			"condition": "Показан результат теста. level равен none, если уровень A1 ещё не набран",
+			"params": [
+				"level",
+				"correct_answers",
+				"wrong_answers",
+				"accuracy"
+			],
+			"file": "app/game/main.js",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "first_5_words",
+			"name": "Выучено слов: 5",
+			"group": "Выученные слова",
+			"condition": "Число выученных слов впервые дошло до 5. Один раз на человека",
+			"params": [],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": false
+		},
+		{
+			"id": "first_10_words",
+			"name": "Выучено слов: 10",
+			"group": "Выученные слова",
+			"condition": "Число выученных слов впервые дошло до 10. Один раз на человека",
+			"params": [],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": true
+		},
+		{
+			"id": "first_20_words",
+			"name": "Выучено слов: 20",
+			"group": "Выученные слова",
+			"condition": "Число выученных слов впервые дошло до 20. Один раз на человека",
+			"params": [],
+			"file": "app/game/track.ts",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "first_50_words",
+			"name": "Выучено слов: 50",
+			"group": "Выученные слова",
+			"condition": "Число выученных слов впервые дошло до 50. Один раз на человека",
+			"params": [],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": false
+		},
+		{
+			"id": "first_100_words",
+			"name": "Выучено слов: 100",
+			"group": "Выученные слова",
+			"condition": "Число выученных слов впервые дошло до 100. Один раз на человека",
+			"params": [],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": false
+		},
+		{
+			"id": "first_250_words",
+			"name": "Выучено слов: 250",
+			"group": "Выученные слова",
+			"condition": "Число выученных слов впервые дошло до 250. Один раз на человека",
+			"params": [],
+			"file": "app/game/track.ts",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "first_500_words",
+			"name": "Выучено слов: 500",
+			"group": "Выученные слова",
+			"condition": "Число выученных слов впервые дошло до 500. Один раз на человека",
+			"params": [],
+			"file": "app/game/track.ts",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "first_1000_words",
+			"name": "Выучено слов: 1000",
+			"group": "Выученные слова",
+			"condition": "Число выученных слов впервые дошло до 1000. Один раз на человека",
+			"params": [],
+			"file": "app/game/track.ts",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "daily_plan_start",
+			"name": "План на день начат",
+			"group": "Регулярность",
+			"condition": "Начато первое занятие из плана на сегодня. Не чаще раза в день",
+			"params": [
+				"steps_count"
+			],
+			"file": "app/game/track.ts",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "daily_plan_complete",
+			"name": "План на день выполнен",
+			"group": "Регулярность",
+			"condition": "Пройдены все занятия плана. Не чаще раза в день",
+			"params": [
+				"steps_count"
+			],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": true
+		},
+		{
+			"id": "daily_goal_reached",
+			"name": "Цель на день достигнута",
+			"group": "Регулярность",
+			"condition": "Набраны очки дневной цели. Не чаще раза в день",
+			"params": [
+				"goal_points"
+			],
+			"file": "app/game/main.js",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "streak_3",
+			"name": "Серия дней: 3",
+			"group": "Регулярность",
+			"condition": "Серия занятий впервые дошла до 3 дней подряд. Один раз на человека",
+			"params": [],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": false
+		},
+		{
+			"id": "streak_7",
+			"name": "Серия дней: 7",
+			"group": "Регулярность",
+			"condition": "Серия занятий впервые дошла до 7 дней подряд. Один раз на человека",
+			"params": [],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": true
+		},
+		{
+			"id": "streak_14",
+			"name": "Серия дней: 14",
+			"group": "Регулярность",
+			"condition": "Серия занятий впервые дошла до 14 дней подряд. Один раз на человека",
+			"params": [],
+			"file": "app/game/track.ts",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "streak_30",
+			"name": "Серия дней: 30",
+			"group": "Регулярность",
+			"condition": "Серия занятий впервые дошла до 30 дней подряд. Один раз на человека",
+			"params": [],
+			"file": "app/game/track.ts",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "retention_d1",
+			"name": "Возврат на 1-й день",
+			"group": "Возвращения",
+			"condition": "Визит ровно через 1 календ. дн. после первого, по часам человека. Один раз на человека",
+			"params": [],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": true
+		},
+		{
+			"id": "retention_d3",
+			"name": "Возврат на 3-й день",
+			"group": "Возвращения",
+			"condition": "Визит ровно через 3 календ. дн. после первого, по часам человека. Один раз на человека",
+			"params": [],
+			"file": "app/game/track.ts",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "retention_d7",
+			"name": "Возврат на 7-й день",
+			"group": "Возвращения",
+			"condition": "Визит ровно через 7 календ. дн. после первого, по часам человека. Один раз на человека",
+			"params": [],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": true
+		},
+		{
+			"id": "retention_d14",
+			"name": "Возврат на 14-й день",
+			"group": "Возвращения",
+			"condition": "Визит ровно через 14 календ. дн. после первого, по часам человека. Один раз на человека",
+			"params": [],
+			"file": "app/game/track.ts",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "retention_d30",
+			"name": "Возврат на 30-й день",
+			"group": "Возвращения",
+			"condition": "Визит ровно через 30 календ. дн. после первого, по часам человека. Один раз на человека",
+			"params": [],
+			"file": "app/game/track.ts",
+			"priority": "высокий",
+			"favorite": false
+		},
+		{
+			"id": "profile_open",
+			"name": "Профиль открыт",
+			"group": "Экраны и мотивация",
+			"condition": "Открыт профиль. Статистика и настройки находятся здесь же",
+			"params": [
+				"entry_point"
+			],
+			"file": "app/game/track.ts",
+			"priority": "низкий",
+			"favorite": false
+		},
+		{
+			"id": "awards_open",
+			"name": "Награды открыты",
+			"group": "Экраны и мотивация",
+			"condition": "Открыта страница наград",
+			"params": [
+				"entry_point"
+			],
+			"file": "app/game/track.ts",
+			"priority": "низкий",
+			"favorite": false
+		},
+		{
+			"id": "rule_open",
+			"name": "Правило открыто",
+			"group": "Экраны и мотивация",
+			"condition": "Открыта страница с правилом",
+			"params": [
+				"rule_id",
+				"entry_point"
+			],
+			"file": "app/game/track.ts",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "award_unlock",
+			"name": "Награда получена",
+			"group": "Экраны и мотивация",
+			"condition": "Выдана новая награда",
+			"params": [
+				"award_id"
+			],
+			"file": "app/game/main.js",
+			"priority": "низкий",
+			"favorite": false
+		},
+		{
+			"id": "rank_up",
+			"name": "Новый ранг",
+			"group": "Экраны и мотивация",
+			"condition": "Очков хватило на следующий ранг в профиле. Это не языковой уровень",
+			"params": [
+				"rank"
+			],
+			"file": "app/game/main.js",
+			"priority": "низкий",
+			"favorite": false
+		},
+		{
+			"id": "audio_play",
+			"name": "Озвучка включена",
+			"group": "Экраны и мотивация",
+			"condition": "Нажата кнопка озвучки. Автоматическая озвучка не считается, не больше 30 за вкладку. Общих параметров нет",
+			"params": [
+				"entry_point",
+				"speed"
+			],
+			"file": "app/game/main.js",
+			"priority": "низкий",
+			"favorite": false
+		},
+		{
+			"id": "set_create",
+			"name": "Свой набор создан",
+			"group": "Свои слова и аккаунт",
+			"condition": "Сохранён новый набор, собранный вручную",
+			"params": [
+				"words_count"
+			],
+			"file": "app/game/main.js",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "import_complete",
+			"name": "Слова импортированы",
+			"group": "Свои слова и аккаунт",
+			"condition": "Импорт списка завершён",
+			"params": [
+				"words_count"
+			],
+			"file": "app/game/main.js",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "set_share",
+			"name": "Набором поделились",
+			"group": "Свои слова и аккаунт",
+			"condition": "Создана ссылка на набор",
+			"params": [
+				"words_count"
+			],
+			"file": "app/game/main.js",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "shared_set_add",
+			"name": "Чужой набор добавлен",
+			"group": "Свои слова и аккаунт",
+			"condition": "Добавлен набор, открытый по ссылке",
+			"params": [
+				"words_count"
+			],
+			"file": "app/game/main.js",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "signup_complete",
+			"name": "Регистрация",
+			"group": "Свои слова и аккаунт",
+			"condition": "Аккаунт создан",
+			"params": [],
+			"file": "app/game/main.js",
+			"priority": "высокий",
+			"favorite": true
+		},
+		{
+			"id": "login_complete",
+			"name": "Вход",
+			"group": "Свои слова и аккаунт",
+			"condition": "Успешный вход в аккаунт",
+			"params": [],
+			"file": "app/game/main.js",
+			"priority": "низкий",
+			"favorite": false
+		},
+		{
+			"id": "pwa_install",
+			"name": "Сайт установлен",
+			"group": "Свои слова и аккаунт",
+			"condition": "Человек согласился поставить сайт иконкой через кнопку на сайте",
+			"params": [],
+			"file": "app/game/main.js",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "reminder_enable",
+			"name": "Напоминания включены",
+			"group": "Свои слова и аккаунт",
+			"condition": "Напоминания успешно включены",
+			"params": [],
+			"file": "app/game/main.js",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
+			"id": "voice_download",
+			"name": "Голос скачан",
+			"group": "Свои слова и аккаунт",
+			"condition": "Голос для своих слов скачан полностью",
+			"params": [],
+			"file": "app/game/main.js",
+			"priority": "низкий",
+			"favorite": false
+		},
+		{
+			"id": "setting_change",
+			"name": "Настройка изменена",
+			"group": "Свои слова и аккаунт",
+			"condition": "Изменены звук, тема оформления или дневная цель",
+			"params": [
+				"setting",
+				"value"
+			],
+			"file": "app/game/main.js",
+			"priority": "низкий",
+			"favorite": false
+		}
+	]
+}
