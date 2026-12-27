@@ -87,6 +87,8 @@ const T = {
   },
   async 'при обновлении не мелькает гостевая главная'() {
     const g = await open('', base(), () => { const f = () => { const e = document.querySelector('.boot'); if (e && document.querySelector('#ssr')) { window.seen = (window.seen || 0) + 1; if (getComputedStyle(e).opacity !== '1') window.leak = (window.leak || 0) + 1 } requestAnimationFrame(f) }; f() })
+    // скрипты придерживаем: на быстрой машине заставка исчезает раньше первого кадра
+    await g.setRequestInterception(true); g.on('request', r => setTimeout(() => r.continue().catch(() => {}), r.resourceType() === 'script' ? 500 : 0))
     await go(g, ''); const r = await g.evaluate(() => [window.seen > 0, window.leak || 0]); assert.deepEqual(r, [true, 0]); return g
   },
   async 'карточку удалили в другой вкладке'() {
