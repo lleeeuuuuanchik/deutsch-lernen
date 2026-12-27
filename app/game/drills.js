@@ -148,7 +148,7 @@ const many=()=>NOUNS.flatMap(c=>{const pl=lines(c).find(l=>l.startsWith("Plural:
   return pl?[{i:c[1],k:"pick",lab:"Как будет много?",w:c[1],o:pluralOpts(c[1].split(" ")[1],pl).map(x=>"die "+x),a:"die "+pl,ru:c[2],say:"die "+pl,full:"die "+pl,why:`${c[1]} → die ${pl}`}]:[]});
 
 // ===== Глаголы: три формы =====
-const FORMS=/^(?:er ([^,]+), )?([^–]+) – ((?:hat|ist) .+)$/;
+const FORMS=/^(?:(e[rs]) ([^,]+), )?([^–]+) – ((?:hat|ist) .+)$/;
 // у этих верны две формы или форма зависит от смысла: слабый вариант за ошибку не выдаём
 const TWO=new Set(["backen","senden","schaffen","hängen","erschrecken","schmelzen","wiegen","weichen","verderben"]);
 // только здесь путать hat и ist точно ошибка: у fahren, schwimmen, liegen бывает и так и так
@@ -156,7 +156,7 @@ const IST=new Set("gehen kommen bleiben sein werden fallen einschlafen aufstehen
 const HAT=new Set("schreiben finden trinken singen sprechen helfen nehmen gewinnen beginnen geben lesen sehen essen vergessen verlieren schließen tragen waschen einladen schlafen lassen rufen anrufen anfangen haben verstehen bekommen wissen kennen denken bringen treffen".split(" "));
 const V="aeiouäöü",vowel=(w,tail)=>{const m=w.match(new RegExp(`^(.*?)([${V}]+)([^${V}]+)(${tail})$`));if(!m)return[];
   return shuffle((m[3].length>1?["a","i","o","e"]:["a","ie","o","e"]).filter(x=>x!==m[2]).map(x=>m[1]+x+m[3]+m[4]))};
-export const VERBS=byWord(cards(p=>p.id.startsWith("st-"))).map(c=>{const [,er,past,part]=lines(c)[0].match(FORMS);return{inf:c[1],ru:c[2],er,past,part}});
+export const VERBS=byWord(cards(p=>p.id.startsWith("st-"))).map(c=>{const [,who="er",er,past,part]=lines(c)[0].match(FORMS);return{inf:c[1],ru:c[2],who,er,past,part}});
 export function verbOpts(v,form){
   const [first,...rest]=v[form].split(" "),pre=form!=="part"&&rest.length&&rest[0]!=="sich"?rest[0]:v.past.match(/ (?!sich)(\S+)$/)?.[1]||"";
   const base=v.inf.replace("sich ","").slice(pre.length),st=base.replace(/e?n$/,""),e=/[td]$/.test(st)?"e":"",tail=rest.length?" "+rest.join(" "):"",two=TWO.has(v.inf);let bad;
@@ -165,10 +165,10 @@ export function verbOpts(v,form){
   else bad=[...two?[]:[st+e+(form==="past"?"te":"t")+tail],...vowel(first,form==="past"?"e?":"t|").map(x=>x+tail)];
   const weak=two&&st+e+"t"; // слабую форму могла дать и замена гласной
   return shuffle([v[form],...uniq(bad).filter(x=>x!==v[form]&&!(weak&&x.includes(weak))).slice(0,3)])}
-const FORM={er:["Форма для er, sie, es","er "],past:["Präteritum: вчера он …","er "],part:["Partizip II с hat или ist","er "]};
-const verb=(v,f)=>{const forms=["past","part",...v.er?["er"]:[]],form=forms.includes(f)?f:forms[Math.random()*forms.length|0],why=`${v.inf} – ${v.past} – ${v.part}${v.er?`, er ${v.er}`:""}`;
+const FORM={er:"Форма для er, sie, es",past:"Präteritum: вчера он …",part:"Partizip II с hat или ist"};
+const verb=(v,f)=>{const forms=["past","part",...v.er?["er"]:[]],form=forms.includes(f)?f:forms[Math.random()*forms.length|0],why=`${v.inf} – ${v.past} – ${v.part}${v.er?`, ${v.who} ${v.er}`:""}`;
   const typed=form!=="er"&&!TWO.has(v.inf)&&(Math.random()<.35||verbOpts(v,form).length<3);
-  return{i:v.inf,f:form,k:typed?"type":"pick",lab:FORM[form][0],w:v.inf,...!typed&&{o:verbOpts(v,form)},a:v[form],ru:v.ru,why,say:v.inf,full:FORM[form][1]+v[form]}};
+  return{i:v.inf,f:form,k:typed?"type":"pick",lab:v.who==="es"?FORM[form].replace("он …","это …"):FORM[form],w:v.inf,...!typed&&{o:verbOpts(v,form)},a:v[form],ru:v.ru,why,say:v.inf,full:v.who+" "+v[form]}};
 
 // ===== Глаголы: управление =====
 const base=t=>t.replace(/ (an|auf|aus|für|in|mit|nach|über|um|unter|von|vor|zu)$/,"");

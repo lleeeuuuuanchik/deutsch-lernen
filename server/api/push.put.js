@@ -10,5 +10,8 @@ export default defineEventHandler(async (e) => {
   const s = db.prepare(`insert into subs(endpoint,user_id,keys,hour,tz,site) values(?,?,?,?,?,?) on conflict(endpoint) do update set user_id=excluded.user_id,keys=excluded.keys,hour=excluded.hour,tz=excluded.tz,site=excluded.site returning *`)
     .get(sub.endpoint, user, JSON.stringify({ p256dh: sub.keys.p256dh, auth: sub.keys.auth }), hour, tz, site)
   // первое уведомление сразу: видно, что всё работает
-  return { ok: !!old || await push(s, 'Напоминания включены', `Напомню в ${hour}:00, если в этот день ещё не занимался`) }
+  const ok = !!old || await push(s, 'Напоминания включены', `Напомню в ${hour}:00, если в этот день ещё не занимался`)
+  // не дошло: человек увидит ошибку, поэтому и подписку не оставляем
+  if (!ok) db.prepare('delete from subs where endpoint=? and user_id=?').run(sub.endpoint, user)
+  return { ok }
 })

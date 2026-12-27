@@ -302,7 +302,7 @@ function startView(){const s=V.step||0,ps=startPacks(V.lvl),show=V.all?ps:ps.sli
 const still=()=>{const y=scrollY;render();scrollTo(0,y)},stepTo=s=>{V.step=s;render();scrollTo(0,0)};
 const SH={stl:e=>{T.levelPick(e.dataset.v);if(V.lvl!==e.dataset.v)V.picks=[];V.lvl=e.dataset.v;stepTo(1)},stp:e=>{const id=e.dataset.id;V.picks=V.picks.includes(id)?V.picks.filter(x=>x!==id):[...V.picks,id];still()},
  stall:()=>{V.all=1;still()},stn:()=>stepTo(2),stg:e=>{V.goal=+e.dataset.v;still()},stback:()=>V.step?stepTo(V.step-1):go("home"),
- stgo:()=>{for(const id of V.picks.toReversed()){take(id);T.added(id,setOf(id).cards.length)}DB.prefs.goal=V.goal;save();T.event("onboarding_complete",{level:V.lvl,topics_count:V.picks.length,words_count:allCards().length,goal_points:V.goal});startRun("all","train","home")}};
+ stgo:()=>{for(const id of [...V.picks].reverse()){take(id);T.added(id,setOf(id).cards.length)}DB.prefs.goal=V.goal;save();T.event("onboarding_complete",{level:V.lvl,topics_count:V.picks.length,words_count:allCards().length,goal_points:V.goal});startRun("all","train","home")}};
 const goStart=(lvl)=>go("start",{step:lvl?1:0,lvl,picks:[],goal:goal()});
 const termRow=x=>`<div class="term"><b><span class="dot ${x.lv===2?"k":x.lv===1?"l":""}"></span>${dw(x.t)}</b><span>${esc(x.d)}${note(x)}</span>
    <div class="acts"><button data-a="say" data-t="${esc(x.t)}" aria-label="Произнести">${I.say}</button><button class="${x.st?"on":""}" data-a="star" data-c="${x.id}" aria-label="${x.st?"Убрать из избранного":"В избранное"}">${x.st?I.star:I.starO}</button><button data-a="wdel" data-c="${x.id}" aria-label="Убрать слово">${I.trash}</button></div></div>`;
@@ -367,7 +367,7 @@ const stepName=k=>k==="train"?"Тренировка":GAMES[k].n;
 const xpBar=()=>{const l=lvl(),a=NEED(l),b=NEED(l+1);return`<div class="xp"><div class="xpt"><b>Уровень ${l}</b><span>${DB.xp} ${plural(DB.xp,"очко","очка","очков").replace(/^\d+ /,"")}</span></div><div class="xpb"><i style="width:${Math.max(4,(DB.xp-a)/(b-a)*100)}%"></i></div><small>До уровня ${l+1} осталось ${b-DB.xp}</small></div>`};
 // крупное слово подгоняется под ширину карточки
 const PC=matchMedia("(min-width:1024px)");
-function fit(){document.querySelectorAll(".fit").forEach(e=>{const s=e.firstElementChild,W=e.clientWidth;if(!s||!W)return;s.style.fontSize="100px";const w=s.getBoundingClientRect().width;s.style.fontSize=Math.max(18,Math.min(PC.matches?+e.dataset.max:64,innerHeight*.13,(W-2)/w*100))+"px"})}
+function fit(){document.querySelectorAll(".fit").forEach(e=>{const s=e.firstElementChild,W=e.clientWidth;if(!s||!W)return;s.style.fontSize="100px";const w=s.getBoundingClientRect().width;if((W-2)/w<.18){s.style.fontSize="";e.classList.replace("fit","long");return}s.style.fontSize=Math.max(18,Math.min(PC.matches?+e.dataset.max:64,innerHeight*.13,(W-2)/w*100))+"px"})}
 // вопрос карточки в выбранном направлении, длинное слово ужимается по ширине
 const ask1=c=>giant(Q(c),56,DB.prefs.dir==="td"?"de":"ru");
 // звук и рядом черепаха: то же слово медленно
@@ -496,9 +496,9 @@ function catView(){const p=V.pack&&CATALOG.find(x=>x.id===V.pack);
     packs=l=>`<div class="packs">${CATALOG.filter(x=>x.level===l).map(packRow).join("")}</div>`;
   return`${top("Готовые наборы","sets")}</div><div class="shead cath"><h1>${metaOf(urlOf()).h1}</h1></div><div class="setg lvl">${Object.keys(LEVELS).map(x=>`<button data-a="lvl" data-v="${x}" aria-pressed="${l===x}">${x}<small>${LEVELS[x]}</small></button>`).join("")}</div>
    ${rookie()&&DB.sets.length?`<div class="card cont catb"><div><b>Выбрано: ${words(allCards().length)}</b><small>Можно взять ещё темы или начать</small></div><button class="btn co" data-a="game" data-g="train" data-id="all" data-from="home">Начать учить</button></div>`:""}${l?packs(l):Object.keys(LEVELS).map(x=>`<div class="sec"><h2>${x}: ${LEVELS[x]}</h2></div>${packs(x)}`).join("")}${about(urlOf())}${tabbar()}`}
-const take=id=>{const p=CATALOG.find(x=>x.id===id);if(!p||has(id))return;for(const c of p.cards)delete DB.seen[c[0]];DB.seen.own=1;DB.sets.unshift({id,title:p.title,cards:[],at:Date.now()});seed();
-  // слово уже учишь в другом наборе: прогресс у него общий
-  for(const c of DB.sets.flatMap(s=>s.cards))if(!isNew(c))twins(c);save();keep(want()).catch(()=>{})};
+// слово уже учишь в другом наборе: прогресс у него общий. Иначе первый же ответ на новую копию сбросил бы выученное
+const shareRep=()=>{for(const c of DB.sets.flatMap(s=>s.cards))if(!isNew(c))twins(c)};
+const take=id=>{const p=CATALOG.find(x=>x.id===id);if(!p||has(id))return;for(const c of p.cards)delete DB.seen[c[0]];DB.seen.own=1;DB.sets.unshift({id,title:p.title,cards:[],at:Date.now()});seed();shareRep();save();keep(want()).catch(()=>{})};
 // чужой набор по ссылке
 function sharedView(){const p=V.p,id="sh-"+V.s;return`${top("Набор по ссылке","sets")}</div>${!p?`<div class="empty">${V.err||"Открываю набор…"}</div>`
   :`${head(id,p.title,has(id)?`<button class="btn co big" data-a="open" data-id="${id}">Открыть набор</button>`:`<button class="btn co big" data-a="takes">Добавить себе</button>`,words(p.cards.length))}${mini(p.cards)}`}${tabbar()}`}
@@ -584,7 +584,7 @@ function testView(){const s=setOf(V.id);
   ${V.done?"":`<div class="tdock"><button class="btn co big" data-a="tcheck">Проверить ответы</button></div>`}`}
 const tcnt=()=>V.done?plural(V.qs.length,"вопрос","вопроса","вопросов"):`${V.qs.filter((_,i)=>(V.ans[i]||"").trim()).length} из ${V.qs.length}`;
 function grade(q,a){const s=setOf(V.id),c=cardBy(q.id);if(q.t==="mc")return a===q.id;if(q.t==="tf")return a===(q.show===q.id?"true":"false");return isRight(a||"",A(c))}
-function makeTest(){const s=setOf(V.id),o=V.o,types=["mc","tf","wr"].filter(t=>o[t]);if(!types.length)return toast("Выбери хотя бы один тип вопросов");if(!s.cards.length)return go("set",{id:V.id});
+function makeTest(){V.ms=[];const s=setOf(V.id),o=V.o,types=["mc","tf","wr"].filter(t=>o[t]);if(!types.length)return toast("Выбери хотя бы один тип вопросов");if(!s.cards.length)return go("set",{id:V.id});
   V.qs=shuffle(s.cards).slice(0,o.n).map((c,i)=>{const x=odd(s,c);let t=types[i%types.length];if(!x.length)t="wr";
     if(t==="mc")return{t,id:c.id,opts:shuffle([c,...x]).map(x=>x.id)};
     if(t==="tf")return{t,id:c.id,show:Math.random()<.5?c.id:x[0].id};return{t,id:c.id}});
@@ -622,7 +622,7 @@ function openEditor(id){const s=id&&setOf(id);
 // Импорт: вставил или выбрал файл, проверил, добавил. V.ed: редактор, из которого пришли
 function openImport(ed){V={v:"import",txt:"",sep:"auto",rows:[],to:"new",title:"",skip:true,ed};render();window.scrollTo(0,0)}
 function impCheck(){const key=c=>({t:norm(c.t),d:c.d}),have=(V.ed?V.ed.rows:DB.sets.flatMap(s=>s.cards)).map(key);
-  const by=Map.groupBy(have,k=>k.t);for(const x of V.rows){const k=key(x),l=by.get(k.t)||[];x.dup=!!k.t&&l.some(o=>sameWord(o,k));if(k.t&&x.d.trim())by.set(k.t,[...l,k])}
+  const by=new Map();for(const k of have)by.has(k.t)?by.get(k.t).push(k):by.set(k.t,[k]);for(const x of V.rows){const k=key(x),l=by.get(k.t)||[];x.dup=!!k.t&&l.some(o=>sameWord(o,k));if(k.t&&x.d.trim())by.set(k.t,[...l,k])}
   V.good=V.rows.filter(x=>x.t.trim()&&x.d.trim()&&!(V.skip&&x.dup))}
 const impParse=()=>{V.rows=parseWords(V.txt,V.sep)};
 function impPrev(){impCheck();const no=V.rows.filter(x=>!x.t.trim()||!x.d.trim()).length,dup=V.rows.filter(x=>x.dup).length;
@@ -664,7 +664,7 @@ function saveEdit(how){const rows=V.rows.filter(r=>r.t.trim()&&r.d.trim()),nn=r=
     if(how==="new")for(const r of chg)old[r.id]={st:old[r.id].st,lv:0};
     s.title=title;s.cards=rows.map(r=>({...(old[r.id]||{lv:0,st:false}),n:undefined,id:r.id,t:r.t.trim(),d:r.d.trim(),...nn(r)}))}
   else{s={id:uid(),title,at:Date.now(),cards:rows.map(r=>({id:r.id,t:r.t.trim(),d:r.d.trim(),lv:0,st:false,...nn(r)}))};DB.sets.unshift(s)}
-  const made=!V.id;if(!VIRT[s.id])DB.last=s.id;V.id=s.id;V.modal=0;
+  const made=!V.id;if(!VIRT[s.id])DB.last=s.id;V.id=s.id;V.modal=0;shareRep();
   // не записалось: остаёмся в редакторе со всем введённым
   if(!save()&&!ls.off){render();scrollTo(0,0);return toast("Не сохранилось")}if(made)T.event("set_create",{words_count:s.cards.length});toast("Сохранено");go("set",{id:s.id})}
 
@@ -792,14 +792,14 @@ function openUrl(){clearInterval(timer);NEWS=[];const q=new URLSearchParams(loca
 const SNAP="wortschatz-view";
 const snap=()=>{try{sessionStorage.setItem(SNAP,JSON.stringify({u:here(),V:{...V,modal:0},NEWS,y:scrollY}))}catch(e){}};
 function boot(){shown="";try{const s=JSON.parse(sessionStorage.getItem(SNAP));
-    if(s&&s.u===here()&&(!s.V.id||setOf(s.V.id))){V=s.V;NEWS=s.NEWS;shown=V.v;T.resume(V);if(!mend())render();if(V.v==="flash"&&!V.end)tickFlash();if(V.v==="match"&&V.tiles&&!V.end)tickMatch();scrollTo(0,s.y);return}
+    if(s&&s.u===here()&&!(s.V.v==="shared"&&!s.V.p)&&(!s.V.id||setOf(s.V.id))){V=s.V;NEWS=s.NEWS;shown=V.v;T.resume(V);if(!mend())render();if(V.v==="flash"&&!V.end)tickFlash();if(V.v==="match"&&V.tiles&&!V.end)tickMatch();if(V.v==="level")lvNext();scrollTo(0,s.y);return}
     T.lost(s?.V.sn)
   }catch(e){}
   openUrl()}
 // сначала останавливаем часы занятия, потом снимок: в нём уже верное время
 addEventListener("pagehide",()=>{T.hide();snap()});addEventListener("pageshow",e=>{if(e.persisted)T.show()});document.addEventListener("visibilitychange",()=>{if(document.hidden){T.hide();snap()}else T.show()});
 // после закрытой игры в истории два одинаковых адреса подряд, лишний пропускаем
-addEventListener("popstate",()=>{if(here()===at)return history.back();shown=viewAt();openUrl()});
+addEventListener("popstate",()=>{if(here()===at&&V.v!=="reset")return history.back();shown=viewAt();openUrl()});
 
 // ================= КУКИ =================
 // Метрика включена, пока её не отключили: см. metrika() в nuxt.config.ts, она читает этот же ключ
@@ -858,7 +858,7 @@ const H={...RH,...DH,...SH,start:()=>goStart(),lvst:e=>goStart(e.dataset.v),allw
  lskip:()=>learnAnswer(false,{}),
  lover:()=>{const c=cardBy(V.q.id);V.stage[c.id]=2;L.undo(DB,c,V.ans.m);rep(c,true);c.lv=2;twins(c);const mk=missKey("w",c);V.ms=(V.ms||[]).filter(x=>x!==mk);noteMiss(mk,true);V.ans={ok:true};T.answer(V,false,-1);T.answer(V,true);save();render()},
  lnext:()=>nextLearn(),
- learnReset:()=>{for(const id of Object.keys(V.stage))V.stage[id]=0;T.begin(V,"learn",V.id,"set",V.ids.length);nextLearn()},
+ learnReset:()=>{V.ms=[];for(const id of Object.keys(V.stage))V.stage[id]=0;T.begin(V,"learn",V.id,"set",V.ids.length);nextLearn()},
  tn:e=>{V.o.n=+e.dataset.v;render()},tstart:()=>makeTest(),tbad:()=>{startLearn(V.id,V.qs.filter((q,i)=>!grade(q,V.ans[i])).map(q=>q.id));scrollTo(0,0)},tnew:()=>{V.qs=null;render()},
  tans:e=>{V.ans[+e.dataset.i]=e.dataset.v;render()},
  tcheck:()=>{const s=setOf(V.id);V.done=true;const good=V.qs.filter((q,i)=>grade(q,V.ans[i])).length;T.answer(V,true,good);T.answer(V,false,V.qs.length-good);gain(good*4);sfx("up");V.qs.forEach((q,i)=>{if(!grade(q,V.ans[i])){rep(cardBy(q.id),false);noteWord(cardBy(q.id),false)}else if(q.t==="wr"){rep(cardBy(q.id),true);noteWord(cardBy(q.id),true)}});if(!VIRT[s.id])DB.last=s.id;save();T.complete(V);render();window.scrollTo(0,0)},
@@ -873,7 +873,7 @@ const H={...RH,...DH,...SH,start:()=>goStart(),lvst:e=>goStart(e.dataset.v),allw
    if(V.ed){V=V.ed;V.rows=V.rows.filter(r=>r.t.trim()||r.d.trim()).concat(g.map(x=>({n:"",...x})));toast("Добавлено, не забудь сохранить");return render()}
    const cs=g.map(x=>({...x,lv:0,st:false}));let s=V.to!=="new"&&setOf(V.to);
    if(s)s.cards.push(...cs);else{s={id:uid(),title:V.title.trim()||"Импорт "+new Date().toLocaleDateString("ru",{day:"numeric",month:"long"}),at:Date.now(),cards:cs};DB.sets.unshift(s)}
-   DB.last=s.id;save();T.event("import_complete",{words_count:cs.length});toast(`Добавлено: ${cs.length}`);go("set",{id:s.id})},
+   DB.last=s.id;shareRep();save();T.event("import_complete",{words_count:cs.length});toast(`Добавлено: ${cs.length}`);go("set",{id:s.id})},
  erow:()=>{V.rows.push({id:uid(),t:"",d:""});render();const ins=app.querySelectorAll(".erow input");ins[ins.length-2]?.focus()},
  edel:e=>{V.rows.splice(+e.dataset.i,1);render()},
  esave:e=>saveEdit(e.dataset.m),
@@ -887,7 +887,7 @@ const H={...RH,...DH,...SH,start:()=>goStart(),lvst:e=>goStart(e.dataset.v),allw
    // в наборе убираем только из него, в общих списках отовсюду
    const own=V.v==="set"&&!VIRT[V.id];for(const s of DB.sets)if(!own||s.id===V.id)s.cards=s.cards.filter(x=>!sameWord(x,c));save();toast("Слово убрано");const y=scrollY;render();scrollTo(0,y)},
  take:e=>{const y=scrollY;take(e.dataset.id);T.added(e.dataset.id,setOf(e.dataset.id).cards.length);sfx("ok");toast("Набор добавлен");render();scrollTo(0,y)},
- takes:()=>{const p=V.p,id="sh-"+V.s;if(!p||has(id))return;DB.sets.unshift({id,title:p.title,at:Date.now(),cards:p.cards.map(([t,d,n])=>({id:uid(),t,d,lv:0,st:false,...n?{n}:{}}))});save();T.event("shared_set_add",{words_count:p.cards.length});sfx("ok");toast("Набор добавлен");go("set",{id})},
+ takes:()=>{const p=V.p,id="sh-"+V.s;if(!p||has(id))return;DB.sets.unshift({id,title:p.title,at:Date.now(),cards:p.cards.map(([t,d,n])=>({id:uid(),t,d,lv:0,st:false,...n?{n}:{}}))});shareRep();save();T.event("shared_set_add",{words_count:p.cards.length});sfx("ok");toast("Набор добавлен");go("set",{id})},
  share:async e=>{if(!cloud.me){go("login",{next:V.id});return toast("Войди, чтобы делиться наборами")}const s=setOf(V.id);if(!s.cards.length)return toast("В наборе пока нет слов");e.disabled=true;
   try{const {id}=await api("share",{method:"POST",body:{set:s.id,title:s.title,cards:s.cards.map(c=>[c.t,c.d,raw(c)])}});T.event("set_share",{words_count:s.cards.length});if(V.id!==s.id)return;V.link=location.origin+"/shared?s="+id;V.modal="share";render()}catch(x){e.disabled=false;toast(x.status===401?"Войди в аккаунт ещё раз":"Не получилось. Проверь интернет")}},
  shcopy:()=>{if(navigator.share)return void navigator.share({title:setOf(V.id).title,url:V.link}).catch(()=>{});(navigator.clipboard?.writeText(V.link)??Promise.reject()).then(()=>toast("Ссылка скопирована"),()=>{$("#shl").select();toast("Выдели и скопируй вручную")})},
@@ -910,7 +910,7 @@ document.addEventListener("submit",ev=>{const f=ev.target.closest("[data-a-submi
     forgot:()=>api("forgot",{method:"POST",body:{login:f.elements.login.value}}).then(r=>{go("forgot",r.off?{off:1}:{sent:1});return""},e=>e.status===429?"Слишком много попыток, попробуй через час":"Нет связи. Попробуй ещё раз"),
     reset:()=>resetPass(linkOf()[2],f.elements.fresh.value).then(m=>{if(!m){go("me");toast("Пароль сохранён")}return m}),
     confirm:()=>confirmMail(linkOf()[2]).then(m=>{if(!m){go(cloud.me?"me":"home");toast("Почта подтверждена")}return m}),
-    delacc:()=>dropAccount(f.elements.password.value).then(m=>{if(!m){acct=null;go("home");toast("Аккаунт удалён")}return m})}[k];
+    delacc:()=>dropAccount(f.elements.password.value).then(m=>{if(!m){acct=null;forget();go("home");toast("Аккаунт удалён")}return m})}[k];
   if(act){const b=f.querySelector(".btn"),say=f.querySelector(".accerr");if(b.disabled)return;b.disabled=true;say.textContent="";act().then(m=>{b.disabled=false;say.textContent=m});return}
   if(k==="login"){const b=f.querySelector(".btn"),say=f.querySelector(".accerr"),mail=f.elements.login.value.trim();if(b.disabled)return;b.disabled=true;say.textContent="";
     const next=V.next,reg=V.v==="signup";login(mail,f.elements.password.value,reg).then(m=>{b.disabled=false;say.textContent=m;if(!m)T.event(reg?"signup_complete":"login_complete");if(!m)next&&setOf(next)?go("set",{id:next}):go("me")});return}

@@ -3,7 +3,7 @@
 :root{color-scheme:light;
 --bg:light-dark(#f3f5f7,#05151b);--sf:light-dark(#ffffffa6,#1b3b4880);--solid:light-dark(#fff,#0d242d);--edge:inset 0 0 0 1px light-dark(#ffffffb3,#ffffff14),inset 0 1px 0 light-dark(#fff,#ffffff2e);--blur:blur(20px) saturate(1.6);--sf2:light-dark(#e9edf0,#1a343f);
 --ink:light-dark(#02212b,#eef6f9);--soft:light-dark(#50646c,#9fb4bc);--line:light-dark(#02212b14,#eef6f91f);
---ac:#4bc1ff;--on:#02212b;--navy:light-dark(#02212b,#0f3341);--act:light-dark(#02212b,#4bc1ff);--onact:light-dark(#fff,#02212b);--vio:#cf9bff;--vioT:light-dark(#7a35c4,#d9b1ff);
+--ac:#4bc1ff;--btn:#2563eb;--on:#02212b;--navy:light-dark(#02212b,#0f3341);--act:light-dark(#02212b,#4bc1ff);--onact:light-dark(#fff,#02212b);--vio:#cf9bff;--vioT:light-dark(#7a35c4,#d9b1ff);
 --ok:light-dark(#0f7d52,#5fd3a2);--bad:light-dark(#c8324f,#ff8a9d);
 --der:light-dark(#1f5fe0,#8db2ff);--die:light-dark(#d23350,#ff8a9d);--das:light-dark(#35802a,#86d477);
 --pad:16px;--ease:cubic-bezier(.22,1,.36,1)}
@@ -33,7 +33,7 @@ svg{stroke-width:1.75;flex:none}
 /* кнопки */
 .btn{border-radius:16px;background:var(--ink);color:var(--bg);min-height:48px;padding:0 20px}
 .btn.big{min-height:56px;width:100%;border-radius:18px;font-size:17px}
-.btn.co,.btn.go{background:var(--ac);color:var(--on)}
+.btn.co,.btn.go{background:var(--btn);color:#fff}
 .btn.ghost,.btn.lst{background:var(--sf);color:var(--ink)}:is(.card,.modal) .btn.ghost{background:var(--sf2)}
 .btn small{font-size:14px;font-weight:400;opacity:.7}
 .ib{width:44px;padding:0;border-radius:50%;background:var(--sf);flex:none}.card .ib,.qbox .ib{background:var(--sf2)}
@@ -196,7 +196,7 @@ textarea{width:100%;border:0;border-radius:16px;background:var(--bg);padding:16p
 .gap{display:inline-block;min-width:2.4em;border-bottom:3px solid var(--ac);color:var(--ink);line-height:1.15}
 .sticky{position:sticky;bottom:0;padding:24px 0 16px;background:none}
 .ov{position:fixed;inset:0;z-index:9;background:#02212b73;display:grid;place-items:end center;padding:16px}.modal{background:light-dark(#fffffff2,#0d242dd9);border-radius:20px;padding:24px;width:min(520px,100%);max-height:88vh;overflow:auto;display:grid;gap:12px}.modal p{color:var(--soft);font-size:15px}.modal textarea{min-height:88px;font-size:14px}.modal hr{border:0;border-top:1px solid var(--line);width:100%;margin:12px 0}
-.setg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--sf2);border-radius:12px;padding:4px}.setg button{border-radius:8px}.setg [aria-pressed=true]{background:var(--ac);color:var(--on)}
+.setg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--sf2);border-radius:12px;padding:4px}.setg button{border-radius:8px}.setg [aria-pressed=true]{background:var(--btn);color:#fff}
 .toast{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);z-index:20;max-width:calc(100vw - 32px);background:light-dark(#02212bcc,#eef6f9d9);color:var(--bg);border-radius:16px;padding:12px 20px;font-weight:500;box-shadow:0 8px 32px #02212b33}
 
 @media(max-width:1023px){.opt kbd{display:none}}
@@ -270,7 +270,7 @@ button,.set,.pack,.fc .face{--h:4px;--lip:light-dark(#cbd6dc,#04141b);box-shadow
 :is(button:not(:disabled),.set:not(:has(button:active)),.pack:has(.open:active)):active,.pack:has(.open:active){transform:translateY(var(--h));box-shadow:0 0 0 var(--lip)}
 /* без торца: заголовок внутри карточки, ссылка в тексте, меню */
 .open,.alt button,.nav button:not([aria-current]){--h:0px;background:none;box-shadow:none}
-.btn{--lip:light-dark(#5b7078,#8ba3ac);font-weight:600}.btn:is(.co,.go),.tile.sel{--lip:#1a86c4}.btn:is(.ghost,.lst){--lip:light-dark(#cbd6dc,#04141b)}.btn:disabled{box-shadow:none}
+.btn{--lip:light-dark(#5b7078,#8ba3ac);font-weight:600}.btn:is(.co,.go){--lip:#143f99}.tile.sel{--lip:#1a86c4}.btn:is(.ghost,.lst){--lip:light-dark(#cbd6dc,#04141b)}.btn:disabled{box-shadow:none}
 /* переключатели: выбранное вдавлено, остальные торчат */
 :is(.setg,.tabs,.tools) [aria-pressed=true],:is(.setg,.tabs,.tools) [aria-pressed=true]:not(:disabled):active{transform:translateY(3px);box-shadow:inset 0 3px 0 #02212b40}.tabs [aria-pressed=true]{box-shadow:inset 0 3px 0 light-dark(#000,#1a86c4)!important}
 .nav [aria-current]{--h:0px;box-shadow:none}.setg{gap:6px;padding:4px 4px 7px}.setg button:not([aria-pressed=true]){background:light-dark(#fff,#234654)}
@@ -498,7 +498,7 @@ body.hasbar .cook{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px)}
 .devh>img{display:block;align-self:end;justify-self:center;width:min(100%,340px);height:auto}
 .devf{display:grid;gap:16px;margin-top:16px}.devf section{padding:24px;border-radius:28px;color:#02212b;background:#8fe8c6}.devf section:nth-child(2){background:#ffd25c}.devf section:nth-child(3){background:#ffb3da}.devf h2{margin-bottom:8px;font-weight:600}
 .devl{display:grid;gap:14px}.devl a{--h:5px;display:grid;gap:2px;align-content:center;min-height:76px;padding:12px 20px 14px;border-radius:20px;background:light-dark(#fff,#1a3a47);color:var(--ink);text-decoration:none;box-shadow:0 var(--h) 0 light-dark(#cbd6dc,#04141b);transition:transform .2s var(--ease),box-shadow .2s var(--ease)}.devl b{font-size:18px;overflow-wrap:anywhere}.devl span{color:var(--soft);font-size:15px}
-.devl:not(.works) a:first-child{color:#02212b;background:var(--ac);box-shadow:0 var(--h) 0 #1b7fb5}.devl:not(.works) a:first-child span{color:inherit}
+.devl:not(.works) a:first-child{color:#fff;background:var(--btn);box-shadow:0 var(--h) 0 #143f99}.devl:not(.works) a:first-child span{color:inherit}
 @media(hover:hover){.devl a:hover{transform:translateY(-2px)}}.devl a:active{transform:translateY(var(--h));box-shadow:none!important}
 .devn{width:fit-content;margin-top:16px;padding:8px 14px;border-radius:14px;background:var(--sf)}
 @media(min-width:640px){.devl{grid-template-columns:1fr 1fr}}
@@ -568,6 +568,9 @@ body.hasbar .cook{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px)}
 @media(max-width:359px){.dtab :is(th,td){padding:9px 2px;font-size:13px}.dtab :is(thead,tbody) th{font-size:12px}.dtab td b.e{padding:1px}}
 /* поддержать */
 a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}.supc{margin-top:24px}
+/* длинное слово и узкий экран */
+.auth h1{font-size:clamp(28px,8.6vw,36px);overflow-wrap:anywhere}.today .meta{overflow-wrap:anywhere}.sbar h2{min-width:0}.sbar .chip,.sbar .clock{flex:none}.pack .open b,.pw{hyphens:auto;overflow-wrap:anywhere}.dock .btn.lst{background:var(--solid)}
+@media(max-width:359px){.sbar{gap:6px}.sbar h2{padding:8px 10px;font-size:14px}.dock .btn{padding:4px 8px;font-size:14px;line-height:1.2}.nav nav button{font-size:11px;letter-spacing:-.02em}.today.lvh h1{font-size:36px}.rplay{flex-direction:column;align-items:stretch;padding:16px}}
 /* мои ошибки: корзина удаляет само слово, здесь её легко перепутать с «убрать ошибку» */
 .mist [data-a=wdel]{display:none}.seth .btns{display:flex;flex-wrap:wrap;gap:16px 12px;margin-top:28px}.seth .btns .btn{margin-top:0}@media(max-width:639px){.seth .btns .btn{width:100%}}
 @media(max-width:359px){a.btn.big{padding-inline:12px}.ft nav{gap:14px 8px}.ft nav a{gap:6px;padding:0 8px;font-size:13px}}

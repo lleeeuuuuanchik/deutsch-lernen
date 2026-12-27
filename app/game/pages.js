@@ -121,7 +121,7 @@ RULES.verben={name:"Сильные глаголы",sub:"таблица трёх 
 RULES.rektion={name:"Управление глаголов",sub:"warten auf + Akk, helfen + Dat",
  title:"Управление глаголов в немецком: таблица с предлогами | Umlautik",h1:"Управление глаголов в немецком",
  desc:"Немецкие глаголы с предлогами: warten auf + Akkusativ, sich interessieren für, träumen von + Dativ. Таблица по предлогам с переводом, примерами и озвучкой.",
- html:()=>{const by=Object.groupBy(packs("gov-").flatMap(p=>p.cards),c=>c[3].split("\n").at(-1)),keys=Object.keys(by).sort((a,b)=>a.localeCompare(b,"de"));
+ html:()=>{const by={};for(const c of packs("gov-").flatMap(p=>p.cards))(by[c[3].split("\n").at(-1)]??=[]).push(c);const keys=Object.keys(by).sort((a,b)=>a.localeCompare(b,"de"));
   return`<div class="card abt"><p>Глагол сам решает, какой предлог и падеж после него. По-русски «ждать автобус», а по-немецки <b>warten auf den Bus</b>. Перевести предлог дословно не выйдет, поэтому учи глагол сразу с ним, как существительное с артиклем.</p><p>Про вещь спрашивают <b>Worauf</b> wartest du? и отвечают <b>darauf</b>. Про человека предлог остаётся отдельно: <b>Auf wen</b> wartest du? <b>Auf ihn</b>.</p></div>
  ${keys.map(k=>`${part(esc(k.replace("Akk","Akkusativ").replace("Dat","Dativ").replace(/^\+ /,"Просто ")))}<div class="card vtab gtab"><table><thead><tr><th>Глагол</th><th>Перевод</th><th>Пример</th></tr></thead><tbody>${by[k].map(c=>`<tr><td>${say(c[1])}</td><td>${esc(c[2])}</td><td lang="de">${esc(c[3].split("\n")[1])}</td></tr>`).join("")}</tbody></table></div>`).join("")}
  ${part("Учить карточками")}${more("gov-")}`}};

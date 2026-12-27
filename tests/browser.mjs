@@ -169,6 +169,21 @@ const T = {
     await click(g, '[data-a=dnext]'); assert.deepEqual((await db(g)).miss, {}); assert.equal((await db(g)).best['rule:mistakes'], undefined); await click(g, '.dock [data-a=nav]'); assert.match(await text(g), /Ошибок нет/)
     await go(g, 'play?set=mistakes&game=mistakes&from=mist'); assert.match(await text(g), /Ошибок нет/); await go(g, 'practice?rule=mistakes'); assert.match(await text(g), /Ошибок нет/); assert.deepEqual(g.errs, []); return g
   },
+  async 'старый айфон: сайт открывается без новых функций браузера'() {
+    const g = await open('rules/rektion', null, () => { delete Object.groupBy; delete Map.groupBy; delete Array.prototype.toReversed; delete Array.prototype.toSorted; delete Array.prototype.findLast })
+    assert.match(await text(g), /warten auf/); await go(g, 'import'); await type(g, 'textarea', 'der Hund - собака\nder Hund - собака'); assert.deepEqual(g.errs, []); return g
+  },
+  async 'чужой набор не сбрасывает выученное, а при ошибке сети открывается после обновления'() {
+    const g = await open('', { ...base({}, [card('a', 'der Hund', 'собака', { lv: 2, bx: 6, due: 99999 })]), xp: 5 }); let off = true; await g.setRequestInterception(true)
+    g.on('request', r => !r.url().includes('/api/share/') ? r.continue() : off ? r.abort() : r.respond({ contentType: 'application/json', body: JSON.stringify({ title: 'Друг', cards: [['der Hund', 'собака', ''], ['die Kuh', 'корова', '']] }) }))
+    await go(g, 'shared?s=abc'); await g.waitForFunction(() => /Проверь интернет/.test(document.body.innerText)); off = false; await g.reload(); await ready(g); await g.waitForSelector('[data-a=takes]')
+    await click(g, '[data-a=takes]'); const c = (await db(g)).sets[0].cards; assert.deepEqual([c[0].lv, c[0].bx, c[0].due, c[1].lv], [2, 6, 99999, 0]); return g
+  },
+  async 'тест на уровень продолжается после обновления, ссылка для пароля открывается в той же вкладке'() {
+    const g = await open('level'); await click(g, '[data-a=lvgo]'); await click(g, '[data-a=lvp]'); await g.evaluate(() => location.reload()); await g.waitForNavigation().catch(() => {}); await ready(g)
+    assert.ok(await g.$('[data-a=lvp]:not(:disabled)')); await go(g, 'games'); await go(g, 'reset'); assert.match(await text(g), /целиком/)
+    await g.evaluate(() => { location.hash = 'pass.abc' }); await g.waitForSelector('[name=fresh]', { timeout: 3000 }); assert.deepEqual(g.errs, []); return g
+  },
   async 'поддержать: ссылка открывается отдельно и считается один раз'() {
     const g = await open('support', null, () => { window.log = []; const f = console.info; console.info = (...a) => { window.log.push(a.join(' ')); f(...a) }; localStorage['wortschatz-debug'] = '1'; localStorage['wortschatz-cookies'] = '1'; addEventListener('click', e => { window.stopped = e.defaultPrevented; e.preventDefault() }) })
     const a = await g.$eval('[data-pay]', e => [e.href, e.target, e.rel]); assert.match(a[0], /^https:\/\/t\.tb\.ru\//); assert.deepEqual(a.slice(1), ['_blank', 'noopener'])

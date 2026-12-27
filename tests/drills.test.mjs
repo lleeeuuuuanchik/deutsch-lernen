@@ -43,3 +43,7 @@ test('ошибку можно найти по имени задания, и эт
   for (const [r, l] of Object.entries(BANK)) assert.equal(new Set(l.map(q => keyOf(r, q))).size, l.length, r)
   for (const k of ['', 'satz', 'satz/Такого нет.', 'nope/x', 'verben/нет/past', 'constructor/x']) assert.ok(!taskOf(k), k)
 })
+test('глаголы с es: форма прошедшего без настоящего', () => {
+  for (const v of VERBS) assert.doesNotMatch(v.past, /,|^e[rs] /, v.inf)
+  const q = taskOf('verben/gelingen/past'); assert.equal(q.a, 'gelang'); assert.equal(q.full, 'es gelang'); assert.ok(check({ ...q, k: 'type' }, 'es gelang').ok)
+})
