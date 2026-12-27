@@ -57,7 +57,16 @@ export function heal(V,has){const ok=x=>has(x),cut=o=>Object.fromEntries(Object.
 export const goodSet=s=>!!s&&typeof s.id==="string"&&Array.isArray(s.cards)&&s.cards.every(c=>c&&c.id&&typeof c.t==="string"&&typeof c.d==="string");
 // всё, что приходит снаружи (хранилище, копия, облако), проходит здесь один раз, дальше данным можно верить. null: это не наши данные
 const obj=x=>!!x&&typeof x==="object"&&!Array.isArray(x),MAPS=["seen","prefs","best","xpd","log","aw","st","gs","plan","miss"],NUMS=["xp","upd"];
+// счётчики: на экран они попадают как есть, поэтому пропускаем только числа
+const COUNTS=["best","xpd","log","aw","st","miss"],num=Number.isFinite,only=(o,f)=>Object.fromEntries(Object.entries(o).filter(([k,v])=>f(v,k)));
+const PREFS={goal:num,dir:v=>v==="td"||v==="dt",theme:v=>["light","dark","auto"].includes(v)};
+const goodPlan=p=>num(p.t)&&Array.isArray(p.g)&&p.g.every(k=>/^[a-z]+$/.test(k))&&obj(p.done);
+// id стоит в разметке внутри кавычек
+const safeId=x=>String(x).replace(/[<>"'&]/g,"");
 export const clean=s=>{if(!obj(s)||!Array.isArray(s.sets)||!s.sets.every(goodSet))return null;const o={...s};
   for(const k of MAPS)if(k in o&&!obj(o[k]))delete o[k];for(const k of NUMS)if(k in o&&!Number.isFinite(o[k]))delete o[k];
+  for(const k of COUNTS)if(o[k])o[k]=only(o[k],num);
+  if(o.gs)o.gs=only(o.gs,v=>Array.isArray(v)&&v.length===2&&v.every(num));if(o.prefs)o.prefs=only(o.prefs,(v,k)=>!Object.hasOwn(PREFS,k)||PREFS[k](v));
+  if(o.plan&&!goodPlan(o.plan))delete o.plan;
   if("an" in o&&!(obj(o.an)&&Number.isFinite(o.an.f)&&obj(o.an.k)&&obj(o.an.d)))delete o.an;
-  o.sets=s.sets.map(x=>({...x,title:typeof x.title==="string"?x.title:"Набор без названия",cards:x.cards.map(c=>{const y={...c,lv:[1,2].includes(c.lv)?c.lv:0};if("n" in y&&typeof y.n!=="string")delete y.n;return y})}));return o};
+  o.sets=s.sets.map(x=>({...x,id:safeId(x.id),title:typeof x.title==="string"?x.title:"Набор без названия",cards:x.cards.map(c=>{const y={...c,id:safeId(c.id),lv:[1,2].includes(c.lv)?c.lv:0};if("n" in y&&typeof y.n!=="string")delete y.n;for(const k of ["bx","due","er"])if(k in y&&!num(y[k]))delete y[k];return y})}));return o};

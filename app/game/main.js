@@ -496,8 +496,9 @@ function catView(){const p=V.pack&&CATALOG.find(x=>x.id===V.pack);
     packs=l=>`<div class="packs">${CATALOG.filter(x=>x.level===l).map(packRow).join("")}</div>`;
   return`${top("Готовые наборы","sets")}</div><div class="shead cath"><h1>${metaOf(urlOf()).h1}</h1></div><div class="setg lvl">${Object.keys(LEVELS).map(x=>`<button data-a="lvl" data-v="${x}" aria-pressed="${l===x}">${x}<small>${LEVELS[x]}</small></button>`).join("")}</div>
    ${rookie()&&DB.sets.length?`<div class="card cont catb"><div><b>Выбрано: ${words(allCards().length)}</b><small>Можно взять ещё темы или начать</small></div><button class="btn co" data-a="game" data-g="train" data-id="all" data-from="home">Начать учить</button></div>`:""}${l?packs(l):Object.keys(LEVELS).map(x=>`<div class="sec"><h2>${x}: ${LEVELS[x]}</h2></div>${packs(x)}`).join("")}${about(urlOf())}${tabbar()}`}
-// слово уже учишь в другом наборе: прогресс у него общий. Иначе первый же ответ на новую копию сбросил бы выученное
-const shareRep=()=>{for(const c of DB.sets.flatMap(s=>s.cards))if(!isNew(c))twins(c)};
+// слово уже учишь в другом наборе: прогресс у него общий. Иначе первый же ответ на новую копию сбросил бы выученное.
+// копии знают слово по-разному: начинаем с лучшей, остальные становятся как она
+const known=c=>box(c)*10+c.lv,shareRep=()=>DB.sets.flatMap(s=>s.cards).filter(c=>!isNew(c)).sort((a,b)=>known(b)-known(a)).forEach(twins);
 const take=id=>{const p=CATALOG.find(x=>x.id===id);if(!p||has(id))return;for(const c of p.cards)delete DB.seen[c[0]];DB.seen.own=1;DB.sets.unshift({id,title:p.title,cards:[],at:Date.now()});seed();shareRep();save();keep(want()).catch(()=>{})};
 // чужой набор по ссылке
 function sharedView(){const p=V.p,id="sh-"+V.s;return`${top("Набор по ссылке","sets")}</div>${!p?`<div class="empty">${V.err||"Открываю набор…"}</div>`

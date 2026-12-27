@@ -75,3 +75,8 @@ test('ошибки: разобранная на одном устройстве 
   assert.deepEqual(merge(at({ 'w:a': 1, 'art:b': 1 }, 1), at({ 'art:b': 1, 'pl:c': 2 }, 2), at({ 'w:a': 1, 'art:b': 1, 'rule:satz/x': 2 }, 3)).miss, { 'art:b': 1, 'pl:c': 2, 'rule:satz/x': 2 })
   assert.deepEqual(merge(at({}, 1), at({ 'w:a': 1 }, 2), { ...at({}, 1), miss: undefined }).miss, { 'w:a': 1 })
 })
+test('ошибку разобрали на одном устройстве, а на другом ошиблись снова: она остаётся', () => {
+  const at = (miss, upd) => ({ sets: [], seen: {}, prefs: {}, best: {}, xp: 0, upd, miss })
+  for (const [l, r] of [[{}, { a: 5 }], [{ a: 5 }, {}], [{ a: 5 }, { a: 4 }], [{ a: 1 }, { a: 5 }]]) assert.deepEqual(merge(at({ a: 1 }, 1), at(l, 2), at(r, 3)).miss, { a: 5 })
+  assert.deepEqual(merge(at({ a: 1 }, 1), at({ a: 1 }, 2), at({}, 3)).miss, {})
+})

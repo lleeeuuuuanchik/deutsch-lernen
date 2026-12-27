@@ -184,6 +184,17 @@ const T = {
     assert.ok(await g.$('[data-a=lvp]:not(:disabled)')); await go(g, 'games'); await go(g, 'reset'); assert.match(await text(g), /целиком/)
     await g.evaluate(() => { location.hash = 'pass.abc' }); await g.waitForSelector('[name=fresh]', { timeout: 3000 }); assert.deepEqual(g.errs, []); return g
   },
+  async 'исправил опечатку: выученное такое же слово в другом наборе не сбрасывается'() {
+    const g = await open('edit?set=x', { ...base(), sets: [{ id: 'x', title: 'X', at: 2, cards: [card('a', 'der Hunt', 'собака', { lv: 1, bx: 1, due: 1 })] }, { id: 'y', title: 'Y', at: 1, cards: [card('b', 'der Hund', 'собака', { lv: 2, bx: 6, due: 99999 })] }] })
+    await type(g, '.erow input', 'der Hund'); await click(g, '[data-a=esave]'); await click(g, '.modal [data-m=fix]')
+    assert.deepEqual((await db(g)).sets.map(s => [s.cards[0].t, s.cards[0].lv, s.cards[0].bx]), [['der Hund', 2, 6], ['der Hund', 2, 6]]); return g
+  },
+  async 'чужая копия не выполняет код и не роняет сайт'() {
+    const X = '<img src=x onerror="window.pwned=1">', d = { ...base(), xp: 5, st: { rounds: 1 }, best: { 'flash:all': X, 'rule:satz': X }, log: { 1: X }, xpd: { 1: X }, prefs: { goal: X }, gs: { art: 5 }, plan: { t: Math.floor(Date.now() / 864e5) } }
+    d.sets[0].id = 'q"' + X; const g = await open('profile', { ...base(), xp: 5 }); await type(g, '#rs', JSON.stringify(d)); await click(g, '[data-a=restore]')
+    for (const p of ['', 'games', 'words', 'profile', 'rules/satz']) { await go(g, p); await new Promise(r => setTimeout(r, 150)); assert.equal(await g.evaluate(() => window.pwned), undefined, p) }
+    assert.equal((await db(g)).sets[0].cards.length, 3); assert.deepEqual(g.errs, []); return g
+  },
   async 'поддержать: ссылка открывается отдельно и считается один раз'() {
     const g = await open('support', null, () => { window.log = []; const f = console.info; console.info = (...a) => { window.log.push(a.join(' ')); f(...a) }; localStorage['wortschatz-debug'] = '1'; localStorage['wortschatz-cookies'] = '1'; addEventListener('click', e => { window.stopped = e.defaultPrevented; e.preventDefault() }) })
     const a = await g.$eval('[data-pay]', e => [e.href, e.target, e.rel]); assert.match(a[0], /^https:\/\/t\.tb\.ru\//); assert.deepEqual(a.slice(1), ['_blank', 'noopener'])

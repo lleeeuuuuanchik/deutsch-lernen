@@ -35,7 +35,8 @@ export function merge(base,l,r){if(!base)l=prune(l,r);
     return(s||[]).map(e=>old[e.id]&&!has.has(e.id)?{...e,cards:e.cards.filter(c=>!old[e.id].has(c.id)&&!seen[c.id])}:e)};
   const sets=(b,x,y)=>{const X=saved(b,y,x),Y=saved(b,x,y),keep=new Set([X,Y].flatMap((z,i)=>z.filter(e=>e.cards.length&&!(i?X:Y).some(o=>o.id===e.id)).map(e=>e.id)));
     return list((b||[]).filter(e=>!keep.has(e.id)),X,Y,set,true)};
-  const RULES={sets,seen:(b,x,y)=>({...x,...y}),prefs:(b,x,y)=>map(b,x,y,leaf),gs:(b,x,y)=>map(b,x,y,leaf),miss:(b,x,y)=>map(b,x,y,leaf),
+  const RULES={sets,seen:(b,x,y)=>({...x,...y}),prefs:(b,x,y)=>map(b,x,y,leaf),gs:(b,x,y)=>map(b,x,y,leaf),// ошибка это день: разобрал здесь, а там ошибся снова, значит остаётся
+    miss:(b,x,y)=>{const o={};for(const k of new Set([...Object.keys(x),...Object.keys(y)])){const B=b?.[k],X=x[k],Y=y[k],v=X===B?Y:Y===B?X:Math.max(X||0,Y||0);if(v)o[k]=v}return o},
     xp:sum,xpd:tally,log:tally,
     st:(b,x,y)=>map(b,x,y,(p,q,s,k)=>k==="combo"?pick(p,q,s,Math.max):sum(p,q,s)),
     best:(b,x,y)=>map(b,x,y,(p,q,s,k)=>pick(p,q,s,/^(flash|rule):/.test(k)?Math.max:Math.min)),

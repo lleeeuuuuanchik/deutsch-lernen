@@ -49,3 +49,12 @@ test('копия из чужих рук приводится к виду, с к�
   for (const x of [null, {}, [], 'x', { sets: 1 }, { sets: [null] }, { sets: [{ id: 's', cards: [{ id: 'a', t: 1, d: 'y' }] }] }]) assert.equal(L.clean(x), null)
   const ok = db(c('a', 'a', { bx: 3, due: 5, n: 'x' })); assert.deepEqual(L.clean(ok), ok)
 })
+test('в чужой копии остаются только данные: ни кода, ни полей, от которых сайт падает', () => {
+  const X = '"><img src=x onerror=alert(1)>', card = { id: 'c' + X, t: 'a', d: 'b', lv: 1, bx: X, due: X, er: X }
+  const D = L.clean({ sets: [{ id: 's' + X, cards: [card] }], best: { a: X, b: 5 }, xpd: { 1: X, 2: 3 }, log: { 1: X }, st: { rounds: X, combo: 4 }, aw: { w10: X, d3: 7 }, miss: { 'w:a': X, 'w:b': 2 },
+    gs: { art: 5, plural: [X, 1], hear: [1, 2] }, plan: { t: 1 }, prefs: { goal: X, theme: X, dir: 7, mute: true } })
+  assert.doesNotMatch(JSON.stringify(D), /[<>]/); assert.deepEqual([D.best, D.xpd, D.log, D.st, D.aw, D.miss, D.gs, D.prefs], [{ b: 5 }, { 2: 3 }, {}, { combo: 4 }, { d3: 7 }, { 'w:b': 2 }, { hear: [1, 2] }, { mute: true }])
+  assert.ok(!('plan' in D)); assert.deepEqual(D.sets[0].cards[0], { id: 'cimg src=x onerror=alert(1)', t: 'a', d: 'b', lv: 1 })
+  const mine = { sets: [{ id: 'sh-a_B-1', title: 'Т', cards: [{ id: 'a1-x', t: '<b>', d: '"', lv: 2, bx: 3, due: 9, er: 0, st: true }] }], best: { my: 12300 }, log: { 5: 1 }, plan: { t: 5, g: ['art'], weak: null, w: 'a1-x', done: { train: 1 } }, prefs: { dir: 'dt', theme: 'auto', goal: 400, shuffle: true }, gs: { art: [1.5, 20] }, miss: { 'w:a1-x': 5 } }
+  assert.deepEqual(L.clean(mine), mine)
+})
