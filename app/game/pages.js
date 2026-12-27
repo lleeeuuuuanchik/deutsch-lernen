@@ -2,7 +2,7 @@
 import {SEED} from "./words.js";
 import {CATALOG as PACKS} from "./catalog.js";
 import {genOf} from "./genitive.js";
-import {esc,de,ws,tile,part,play,GRAMMAR} from "./grammar.js";
+import {esc,de,ws,tile,part,drillCard,GRAMMAR} from "./grammar.js";
 export {esc};
 export const SITE="https://umlautik.ru";
 export const CATALOG=[SEED[0],...PACKS,...SEED.slice(1)];
@@ -77,7 +77,7 @@ export const RULES={
  ${tile("der","Tage, Monate, Wetter","Дни недели, месяцы, времена года и почти все осадки: <b>der</b>.",ws(["der Montag","понедельник"],["der Sommer","лето"],["der Regen","дождь"],["der Schnee","снег"]))}
  ${tile("die","-in","Женщины по профессии и национальности: <b>die</b>.",ws(["die Lehrerin","учительница"],["die Ärztin","врач"]))}
  ${tile("das","essen → das Essen","Глагол, ставший существительным, всегда <b>das</b>.",ws(["das Essen","еда"],["das Vertrauen","доверие"]))}</div>
- ${part("Составное слово")}<div class="card abt"><p>Артикль берут у последней части, она главная. <b>Das Haus</b> + <b>die Tür</b> = <b>die Haustür</b>, входная дверь. А <b>die Tür</b> + <b>der Schlüssel</b> = <b>der Türschlüssel</b>, ключ от двери.</p><p>Для остальных слов правила нет, их учат сразу с артиклем. На сайте у каждого рода свой цвет: <b class="g-der">der синий</b>, <b class="g-die">die красный</b>, <b class="g-das">das зелёный</b>. Цвет запоминается сам.</p></div>${play("art","Der, die, das на время и с подсказками")}`},
+ ${part("Составное слово")}<div class="card abt"><p>Артикль берут у последней части, она главная. <b>Das Haus</b> + <b>die Tür</b> = <b>die Haustür</b>, входная дверь. А <b>die Tür</b> + <b>der Schlüssel</b> = <b>der Türschlüssel</b>, ключ от двери.</p><p>Для остальных слов правила нет, их учат сразу с артиклем. На сайте у каждого рода свой цвет: <b class="g-der">der синий</b>, <b class="g-die">die красный</b>, <b class="g-das">das зелёный</b>. Цвет запоминается сам.</p></div>`},
 "plural":{name:"Множественное число",sub:"пять способов и артикль",
  title:"Множественное число в немецком: окончания и примеры | Umlautik",h1:"Множественное число в немецком",
  desc:"Как образовать множественное число в немецком: пять способов с примерами и озвучкой. Окончания -e, -er, -en, -s, умлаут и слова без окончания, артикль die.",
@@ -88,7 +88,7 @@ export const RULES={
  ${tile("das","-er","Короткие слова с <b>das</b> и несколько с <b>der</b>. Если в слове есть a, o или u, появляется умлаут.",ws(["die Kinder","дети"],["die Häuser","дома"],["die Bücher","книги"]))}
  ${tile("der","без окончания","Слова с <b>der</b> и <b>das</b> на -er, -el, -en и все на -chen. Иногда меняется только гласная.",ws(["die Lehrer","учителя"],["die Fenster","окна"],["die Äpfel","яблоки"],["die Gärten","сады"]))}
  ${tile("das","-s","Слова из других языков и слова на -a, -i, -o, -y.",ws(["die Autos","машины"],["die Hobbys","хобби"],["die Hotels","отели"]))}</div>
- ${part("Что запомнить отдельно")}<div class="card abt"><ul><li>Некоторые слова меняют конец: das Museum, <b>die Museen</b>; das Konto, <b>die Konten</b>; die Firma, <b>die Firmen</b>.</li><li>Есть слова только во множественном числе: <b>die Eltern</b> (родители), <b>die Leute</b> (люди).</li><li>А эти обычно стоят в единственном: <b>das Obst</b> (фрукты), <b>die Milch</b> (молоко), <b>das Wetter</b> (погода).</li><li>После предлогов с Dativ добавляется ещё -n: <b>mit den Kindern</b>. Не нужно, если слово уже кончается на -n или -s.</li></ul></div>${play("plural","Один и много: выбери форму")}`},
+ ${part("Что запомнить отдельно")}<div class="card abt"><ul><li>Некоторые слова меняют конец: das Museum, <b>die Museen</b>; das Konto, <b>die Konten</b>; die Firma, <b>die Firmen</b>.</li><li>Есть слова только во множественном числе: <b>die Eltern</b> (родители), <b>die Leute</b> (люди).</li><li>А эти обычно стоят в единственном: <b>das Obst</b> (фрукты), <b>die Milch</b> (молоко), <b>das Wetter</b> (погода).</li><li>После предлогов с Dativ добавляется ещё -n: <b>mit den Kindern</b>. Не нужно, если слово уже кончается на -n или -s.</li></ul></div>`},
 ...GRAMMAR,
 "dativ":{name:"Предлоги с Dativ",sub:"aus, bei, mit, nach, seit, von, zu",
  title:"Предлоги с Dativ: aus, bei, mit, nach, seit, von, zu | Umlautik",h1:"Предлоги с Dativ в немецком",
@@ -101,7 +101,7 @@ export const RULES={
  ${tile("pl","die → den + n","множественное число",ws(["mit den Kindern","с детьми"]))}</div>
  ${part("Семь предлогов")}<div class="rgs">${CATALOG.find(p=>p.id==="seed-dativ").cards.map(c=>{const l=c[3].split("\n"),ex=l.filter(x=>/[.?!]$/.test(x)&&!/[а-яё]/i.test(x));return`<section class="rg"><h3 lang="de">${c[1]}</h3><p>${esc(c[2])}</p>${ws(...ex)}</section>`}).join("")}</div>
  ${part("Слияния")}<div class="card abt"><ul><li>bei + dem = <b>beim</b>: beim Arzt, у врача</li><li>von + dem = <b>vom</b>: vom Bahnhof, с вокзала</li><li>zu + dem = <b>zum</b>, zu + der = <b>zur</b>: zum Arzt, zur Arbeit</li></ul></div>
- ${part("Где чаще всего ошибаются")}<div class="card abt"><ul><li><b>nach</b> или <b>zu</b>? В город или страну без артикля: nach Berlin. К человеку, на работу, в учреждение: zum Arzt, zur Arbeit.</li><li><b>nach Hause</b> значит «домой», а <b>zu Hause</b> значит «дома».</li><li><b>aus</b> или <b>von</b>? Изнутри и откуда родом: aus dem Haus, aus Deutschland. От человека или места: von meiner Mutter, vom Bahnhof.</li><li>Предлоги <b>in, an, auf</b> и ещё шесть требуют Dativ только на вопрос «где?». На вопрос «куда?» после них стоит Akkusativ.</li></ul></div>${play("cloze","Вставь пропущенное слово")}
+ ${part("Где чаще всего ошибаются")}<div class="card abt"><ul><li><b>nach</b> или <b>zu</b>? В город или страну без артикля: nach Berlin. К человеку, на работу, в учреждение: zum Arzt, zur Arbeit.</li><li><b>nach Hause</b> значит «домой», а <b>zu Hause</b> значит «дома».</li><li><b>aus</b> или <b>von</b>? Изнутри и откуда родом: aus dem Haus, aus Deutschland. От человека или места: von meiner Mutter, vom Bahnhof.</li><li>Предлоги <b>in, an, auf</b> и ещё шесть требуют Dativ только на вопрос «где?». На вопрос «куда?» после них стоит Akkusativ.</li></ul></div>
  <p class="tlinks"><a href="/catalog/dativ" data-a="pack" data-id="seed-dativ">Выучить предлоги карточками</a><a href="/catalog/dativ-ex" data-a="pack" data-id="seed-dativ-ex">Примеры предложений</a></p>`}};
 // таблицы собираются из тем verbs.js
 const packs=k=>CATALOG.filter(p=>p.id.startsWith(k)),forms=c=>c[3].split("\n")[0].match(/^(?:(e[rs] [^,]+), )?([^–]+) – (.+)$/);
@@ -119,7 +119,7 @@ RULES.rektion={name:"Управление глаголов",sub:"warten auf + Ak
  html:()=>{const by=Object.groupBy(packs("gov-").flatMap(p=>p.cards),c=>c[3].split("\n").at(-1)),keys=Object.keys(by).sort((a,b)=>a.localeCompare(b,"de"));
   return`<div class="card abt"><p>Глагол сам решает, какой предлог и падеж после него. По-русски «ждать автобус», а по-немецки <b>warten auf den Bus</b>. Перевести предлог дословно не выйдет, поэтому учи глагол сразу с ним, как существительное с артиклем.</p><p>Про вещь спрашивают <b>Worauf</b> wartest du? и отвечают <b>darauf</b>. Про человека предлог остаётся отдельно: <b>Auf wen</b> wartest du? <b>Auf ihn</b>.</p></div>
  ${keys.map(k=>`${part(esc(k.replace("Akk","Akkusativ").replace("Dat","Dativ").replace(/^\+ /,"Просто ")))}<div class="card vtab gtab"><table><thead><tr><th>Глагол</th><th>Перевод</th><th>Пример</th></tr></thead><tbody>${by[k].map(c=>`<tr><td>${say(c[1])}</td><td>${esc(c[2])}</td><td lang="de">${esc(c[3].split("\n")[1])}</td></tr>`).join("")}</tbody></table></div>`).join("")}
- ${part("Учить карточками")}${more("gov-")}${play("cloze","Вставь нужный предлог")}`}};
+ ${part("Учить карточками")}${more("gov-")}`}};
 const ruleCards=(skip="")=>`<div class="rlist">${Object.entries(RULES).filter(([k])=>k!==skip).map(([k,r])=>`<a class="rc rc-${k}" href="/rules/${k}" data-a="rule" data-v="${k}"><b>${r.name}</b><span>${r.sub}</span></a>`).join("")}</div>`;
 
 // {title, desc, h1, crumbs, pack, level} или null: такой страницы нет в поиске
@@ -143,8 +143,8 @@ const lvl=(l,t)=>`<a href="/catalog/${l.toLowerCase()}" data-a="cat" data-v="${l
 const why=(q,a)=>`<details class="why"><summary>${q}</summary><p>${a}</p></details>`;
 // текст внизу страницы, виден всем
 export function about(path){const m=metaOf(path);if(!m)return"";if(OWN[path])return OWN[path]();
- if(m.rule)return RULES[m.rule].html().replace(/([\s>])(-[a-zäöü]+)(?=[\s,.:;<])/g,'$1<span class="nw">$2</span>')+part("Другие правила")+ruleCards(m.rule);
- if(path==="/rules")return ruleCards()+`<div class="card abt"><p>Правил в немецком много, поэтому здесь только то, без чего не собрать фразу: артикли, местоимения, порядок слов, отрицание, предлоги и глаголы. Примеры можно послушать, а слова из правил выучить карточками.</p></div>`;
+ if(m.rule)return RULES[m.rule].html().replace(/([\s>])(-[a-zäöü]+)(?=[\s,.:;<])/g,'$1<span class="nw">$2</span>')+drillCard(m.rule)+part("Другие правила")+ruleCards(m.rule);
+ if(path==="/rules")return ruleCards()+`<div class="card abt"><p>Правил в немецком много, поэтому здесь только то, без чего не собрать фразу: артикли, местоимения, порядок слов, отрицание, предлоги и глаголы. Примеры можно послушать, а к каждому правилу есть упражнения.</p></div>`;
  if(path==="/level")return`<div class="card abt"><p>Тест показывает слово и пять ответов: четыре перевода и «Не знаю». Сначала идут шесть слов уровня A1. Узнал хотя бы четыре, тест перейдёт к A2, потом к B1. Слова каждый раз новые.</p><p>Проверяется только словарный запас. Грамматику, речь и понимание на слух он не измеряет, поэтому уровень примерный. Для официального сертификата нужен экзамен.</p></div>`;
  if(path==="/")return`<div class="sec"><h2>Как это работает</h2></div><div class="how">
   <section class="h-num"><h3>${words(ALL)} по темам</h3><p>У каждого перевод, пример и озвучка, у существительных артикль, множественное число и родительный падеж.</p><div class="hl">${Object.keys(LEVELS).map(l=>lvl(l,"Слова "+l)).join("")}</div></section>

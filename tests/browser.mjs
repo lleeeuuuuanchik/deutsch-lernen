@@ -22,6 +22,8 @@ async function open(path, data, hack) {
   await go(g, path); return g
 }
 const go = async (g, path) => { await g.goto(U + path); await g.waitForFunction(() => !document.querySelector('.boot'), { timeout: 15000 }) }
+// верный ответ на экране не написан, берём его из снимка занятия
+const right = g => g.evaluate(() => { dispatchEvent(new Event('pagehide')); return JSON.parse(sessionStorage['wortschatz-view']).V.q[0].a })
 const ready = g => g.waitForFunction(() => !document.querySelector('.boot'), { timeout: 15000 })
 // не localhost, чтобы события уходили, и подставная Метрика, чтобы их прочитать
 async function metrika(path, data, off) {
@@ -126,6 +128,36 @@ const T = {
     await put({ sets: [{ id: 's', cards: [{ id: 'a', t: 1, d: 'x' }] }] }); assert.equal((await db(g)).sets[0].id, 'my')
     await put({ ...base(), prefs: null, xp: 'много', sets: [{ id: 's', title: 'S', cards: [card('a', 'x', 'y', { n: 5 })] }] })
     assert.equal((await db(g)).sets[0].id, 's'); assert.doesNotMatch(await text(g), /NaN|undefined|много/); return g
+  },
+  async 'упражнения к правилу: ошибка возвращается, результат сохраняется'() {
+    const g = await open('rules/satz'); await click(g, '[data-a=drill]'); let n = 0, wrong = 0
+    while (!(await g.$('.fin'))) {
+      assert.ok(n++ < 14, 'занятие не кончается')
+      if (n === 1) { const o = await g.$('[data-a=dskip]'); if (o) await click(g, '[data-a=dskip]'); else { const ok = await right(g); await g.evaluate(ok => [...document.querySelectorAll('[data-a=dopt]')].find(x => x.dataset.o !== ok).click(), ok) } assert.ok(await g.$('.panel.no')); wrong++ }
+      else { const ok = await right(g); if (await g.$('[data-a=dopt]')) await g.evaluate(ok => [...document.querySelectorAll('[data-a=dopt]')].find(x => x.dataset.o === ok).click(), ok); else for (const w of ok.replace(/[.?!]$/, '').split(' ')) await g.evaluate(w => [...document.querySelectorAll('[data-a=dput]:not(:disabled)')].find(x => x.textContent === w).click(), w); assert.ok(await g.$('.panel.ok')) }
+      await click(g, '[data-a=dnext]')
+    }
+    const d = await db(g); assert.equal(n, 11); assert.equal(d.best['rule:satz'], 9); assert.equal(d.sets.length, 0); assert.equal(log(d), 11)
+    await click(g, '.dock [data-a=nav]'); assert.match(await text(g), /Лучший результат: 9 из 10/); assert.deepEqual(g.errs, []); return g
+  },
+  async 'все правила: упражнения открываются и отвечают'() {
+    const g = await open('rules')
+    for (const r of await g.$$eval('.rc', l => l.map(e => e.dataset.v))) {
+      await go(g, 'practice?rule=' + r)
+      for (let i = 0; i < 6; i++) {
+        assert.doesNotMatch(await text(g), /undefined|NaN/)
+        if (await g.$('[data-a=dopt]')) await click(g, '[data-a=dopt]'); else await click(g, '[data-a=dskip]')
+        assert.ok(await g.$('.panel'), r); if (i === 2) { await g.reload(); await ready(g); assert.ok(await g.$('.panel'), r + ' после обновления') } await click(g, '[data-a=dnext]')
+      }
+    }
+    assert.deepEqual(g.errs, []); return g
+  },
+  async 'первый запуск: уровень, темы, цель и сразу занятие'() {
+    const g = await open(''); await click(g, '[data-a=start]'); await click(g, '[data-a=stl][data-v=A1]')
+    assert.ok(await g.$('[data-a=stn]:disabled')); await click(g, '[data-id=a1-stadt]'); await click(g, '[data-id=a1-essen]'); await click(g, '[data-id=a1-essen]')
+    await g.reload(); await ready(g); await click(g, '[data-a=stn]'); await click(g, '[data-a=stg][data-v="100"]'); await click(g, '[data-a=stgo]')
+    const d = await db(g); assert.deepEqual(d.sets.map(s => s.id), ['a1-stadt']); assert.equal(d.prefs.goal, 100); assert.match(await text(g), /Новое слово/)
+    await go(g, 'start'); assert.equal(await g.evaluate(() => location.pathname), '/'); assert.deepEqual(g.errs, []); return g
   },
   async 'предлог после глагола: варианты разные'() {
     const g = await open('catalog/gov-1'); await click(g, '[data-a=take]'); await go(g, 'play?set=gov-1&game=cloze')

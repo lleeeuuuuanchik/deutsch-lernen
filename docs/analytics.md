@@ -1,6 +1,6 @@
 # Аналитика Umlautik
 
-События сайта уходят в Яндекс Метрику, счётчик 115857224. Здесь описано, что отправляется, когда и как этим пользоваться. Всего событий: 58.
+События сайта уходят в Яндекс Метрику, счётчик 115857224. Здесь описано, что отправляется, когда и как этим пользоваться. Всего событий: 59.
 
 ## Что сделать в Метрике
 
@@ -8,7 +8,7 @@
 
 1. Открой счётчик, раздел «Цели», «Добавить цель», тип «JavaScript-событие».
 2. Возьми название и идентификатор из таблицы ниже. Идентификатор должен совпадать полностью.
-3. Начни с целей, отмеченных для избранного: их 11. Остальные добавляй по приоритету. На счётчик разрешено 200 целей, все события помещаются.
+3. Начни с целей, отмеченных для избранного: их 12. Остальные добавляй по приоритету. На счётчик разрешено 200 целей, все события помещаются.
 
 Тот же список для автоматического создания лежит в [metrika-goals.json](metrika-goals.json). Цель считает конверсии с момента создания, поэтому лучше завести их сразу.
 
@@ -18,6 +18,7 @@
 
 | Русское название цели | Идентификатор события | Условие срабатывания | Передаваемые параметры | Файл реализации | Приоритет цели | Рекомендуется ли добавить в избранное |
 |---|---|---|---|---|---|---|
+| Первый запуск пройден | `onboarding_complete` | На странице /start выбраны уровень, темы и цель, нажато «Начать первое занятие» | `level`, `topics_count`, `words_count`, `goal_points` | [app/game/main.js](../app/game/main.js) | высокий | да |
 | Первая тема добавлена | `first_topic_add` | Человек впервые добавил готовую тему. Один раз на человека | `topic_id`, `level`, `words_count` | [app/game/track.ts](../app/game/track.ts) | высокий | да |
 | Первое занятие начато | `first_training_start` | Впервые начато любое занятие: тренировка или игра. Один раз на человека | `topic_id`, `level`, `entry_point`, `words_count`, `attempt_number`, `training_type`, `game_type` | [app/game/track.ts](../app/game/track.ts) | высокий | нет |
 | Первое занятие завершено | `first_training_complete` | Впервые пройдено до конца любое занятие. Один раз на человека | `topic_id`, `level`, `entry_point`, `words_count`, `attempt_number`, `duration_seconds`, `correct_answers`, `wrong_answers`, `accuracy`, `training_type`, `game_type` | [app/game/track.ts](../app/game/track.ts) | высокий | да |
@@ -26,7 +27,7 @@
 
 | Русское название цели | Идентификатор события | Условие срабатывания | Передаваемые параметры | Файл реализации | Приоритет цели | Рекомендуется ли добавить в избранное |
 |---|---|---|---|---|---|---|
-| Тренировка начата | `training_start` | Открыто занятие: тренировка, карточки, заучивание, тест или письмо. Обновление страницы и смена настроек новое занятие не начинают | `topic_id`, `level`, `entry_point`, `words_count`, `attempt_number`, `training_type` | [app/game/track.ts](../app/game/track.ts) | высокий | нет |
+| Тренировка начата | `training_start` | Открыто занятие: тренировка, карточки, заучивание, тест, письмо или упражнения к правилу. Обновление страницы и смена настроек новое занятие не начинают | `topic_id`, `level`, `entry_point`, `words_count`, `attempt_number`, `training_type` | [app/game/track.ts](../app/game/track.ts) | высокий | нет |
 | Тренировка завершена | `training_complete` | Пройдено последнее задание. Один раз на занятие | `topic_id`, `level`, `entry_point`, `words_count`, `attempt_number`, `duration_seconds`, `correct_answers`, `wrong_answers`, `accuracy`, `training_type` | [app/game/track.ts](../app/game/track.ts) | высокий | да |
 | Тренировка брошена | `training_abandon` | Ушёл на другой экран, не закончив, или закрыл вкладку и не вернулся за 30 минут | `topic_id`, `level`, `entry_point`, `words_count`, `attempt_number`, `duration_seconds`, `correct_answers`, `wrong_answers`, `accuracy`, `progress_percent`, `exit_type`, `training_type` | [app/game/track.ts](../app/game/track.ts) | высокий | нет |
 | Повторение начато | `review_start` | Начата тренировка, в которой есть слова, пришедшие по графику повторений. words_count: сколько таких слов | `topic_id`, `level`, `entry_point`, `words_count`, `attempt_number` | [app/game/track.ts](../app/game/track.ts) | средний | нет |
@@ -51,7 +52,7 @@
 | Тема добавлена | `topic_add` | Нажато добавление готовой темы | `topic_id`, `level`, `words_count` | [app/game/main.js](../app/game/main.js) | высокий | нет |
 | Набор убран | `topic_remove` | Тема или свой набор убраны из изучаемого | `topic_id`, `level` | [app/game/main.js](../app/game/main.js) | низкий | нет |
 | Тема выучена | `topic_complete` | Все слова готовой темы стали выученными. Один раз на тему | `topic_id`, `level` | [app/game/track.ts](../app/game/track.ts) | высокий | да |
-| Уровень выбран | `level_select` | Выбран уровень A1, A2 или B1 на главной или в каталоге | `level`, `entry_point` | [app/game/main.js](../app/game/main.js) | средний | нет |
+| Уровень выбран | `level_select` | Выбран уровень A1, A2 или B1 на главной, в каталоге или при первом запуске | `level`, `entry_point` | [app/game/main.js](../app/game/main.js) | средний | нет |
 | Уровень выучен | `level_complete` | Выучены все темы уровня. Один раз на уровень | `level` | [app/game/track.ts](../app/game/track.ts) | средний | нет |
 | Тест на уровень начат | `level_test_start` | Нажата кнопка начала теста | только общие | [app/game/main.js](../app/game/main.js) | средний | нет |
 | Тест на уровень пройден | `level_test_complete` | Показан результат теста. level равен none, если уровень A1 ещё не набран | `level`, `correct_answers`, `wrong_answers`, `accuracy` | [app/game/main.js](../app/game/main.js) | средний | нет |
@@ -132,9 +133,9 @@
 
 | Параметр | Что значит |
 |---|---|
-| `topic_id` | Готовая тема, `all` (все слова), `hard` (трудные) или `own` (любой свой набор) |
+| `topic_id` | Готовая тема, `rule-…` (упражнения к правилу), `all` (все слова), `hard` (трудные) или `own` (любой свой набор) |
 | `level` | A1, A2 или B1. У своих наборов уровня нет |
-| `training_type` | `train` тренировка, `cards` карточки, `learn` заучивание, `test` тест, `write` письмо |
+| `training_type` | `train` тренировка, `cards` карточки, `learn` заучивание, `test` тест, `write` письмо, `rule` упражнения к правилу |
 | `game_type` | `cloze` вставь слово, `plural` один и много, `art` артикли, `hear` на слух, `build` собери слово, `phrase` собери фразу, `flash` молния, `match` подбор |
 | `entry_point` | Экран, с которого пришли. `direct`: открыли сразу по адресу |
 | `attempt_number` | Какой раз подряд проходят это занятие |
@@ -150,6 +151,7 @@
 | Воронка | Шаги | На какой вопрос отвечает |
 |---|---|---|
 | Активация | `catalog_open` → `topic_open` → `first_topic_add` → `first_training_start` → `first_training_complete` | Где теряются новички |
+| Первый запуск | `level_select` → `onboarding_complete` → `first_training_complete` | Доходят ли новички от вопросов до конца первого занятия |
 | Первый результат | `first_training_complete` → `first_5_words` → `first_10_words` → `retention_d1` | Доходят ли до первой пользы |
 | Тренировка | `training_start` → `training_complete` | Какие виды занятий бросают, разрез по `training_type` |
 | Игра | `game_start` → `game_complete` → `game_restart` | Какие игры нравятся, разрез по `game_type` |
@@ -173,7 +175,6 @@
 
 | Событие | Почему | Чем заменить |
 |---|---|---|
-| `onboarding_complete` | На сайте нет обучения для новичков | `first_topic_add` и `first_training_complete` |
 | `statistics_open` | Нет отдельной страницы, статистика в профиле | `profile_open` |
 | `settings_open` | Настройки тоже в профиле | `profile_open` и `setting_change` |
 | Параметр `lesson_id` | Уроков нет, есть темы | `topic_id` |

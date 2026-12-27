@@ -5,7 +5,7 @@ export const COOKIE_KEY = "wortschatz-cookies";
 const DEBUG_KEY = "wortschatz-debug";
 
 export type Level = "A1" | "A2" | "B1";
-export type TrainingType = "train" | "cards" | "learn" | "test" | "write";
+export type TrainingType = "train" | "cards" | "learn" | "test" | "write" | "rule";
 export type GameType = "cloze" | "plural" | "art" | "hear" | "build" | "phrase" | "flash" | "match";
 
 // Добавляются сами ко всем событиям, кроме audio_play
@@ -16,7 +16,7 @@ export interface CommonParams {
 	learned_words_total: number;
 }
 interface Topic {
-	// id готовой темы, all, hard или own. Названия и id своих наборов не отправляем
+	// id готовой темы, rule-… (упражнения к правилу), all, hard или own. Названия и id своих наборов не отправляем
 	topic_id: string;
 	level?: Level;
 }
@@ -46,6 +46,7 @@ export interface AnalyticsEvents extends
 	Milestone<`first_${5 | 10 | 20 | 50 | 100 | 250 | 500 | 1000}_words`>,
 	Milestone<`streak_${3 | 7 | 14 | 30}`>,
 	Milestone<`retention_d${1 | 3 | 7 | 14 | 30}`> {
+	onboarding_complete: { level: Level; topics_count: number; words_count: number; goal_points: number };
 	first_topic_add: Topic & { words_count: number };
 	first_training_start: AsAny<SessionStart>;
 	first_training_complete: AsAny<SessionResult>;

@@ -38,7 +38,7 @@ export function merge(base,l,r){if(!base)l=prune(l,r);
   const RULES={sets,seen:(b,x,y)=>({...x,...y}),prefs:(b,x,y)=>map(b,x,y,leaf),gs:(b,x,y)=>map(b,x,y,leaf),
     xp:sum,xpd:tally,log:tally,
     st:(b,x,y)=>map(b,x,y,(p,q,s,k)=>k==="combo"?pick(p,q,s,Math.max):sum(p,q,s)),
-    best:(b,x,y)=>map(b,x,y,(p,q,s,k)=>pick(p,q,s,k.startsWith("flash:")?Math.max:Math.min)),
+    best:(b,x,y)=>map(b,x,y,(p,q,s,k)=>pick(p,q,s,/^(flash|rule):/.test(k)?Math.max:Math.min)),
     aw:(b,x,y)=>map(b,x,y,(p,q,s)=>Math.min(q,s)),
     // отметки аналитики: отправленное на одном устройстве считается отправленным везде
     an:(b,x,y)=>({f:Math.min(x.f,y.f),k:{...x.k,...y.k},d:x.d.t===y.d.t?{...x.d,...y.d}:x.d.t>y.d.t?x.d:y.d}),upd:(b,x,y)=>Math.max(x||0,y||0)};
