@@ -2,13 +2,14 @@
 import {SEED} from "./words.js";
 import {CATALOG as PACKS} from "./catalog.js";
 import {genOf} from "./genitive.js";
+import {esc,de,ws,tile,part,play,GRAMMAR} from "./grammar.js";
+export {esc};
 export const SITE="https://umlautik.ru";
 export const CATALOG=[SEED[0],...PACKS,...SEED.slice(1)];
 export const LEVELS={A1:"самое нужное",A2:"уверенная основа",B1:"свободнее"};
 export const slugOf=p=>p.id.replace(/^seed-/,"");
 export const packBy=slug=>CATALOG.find(p=>slugOf(p)===slug);
 export const packUrl=p=>"/catalog/"+slugOf(p);
-export const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num=(n,a,b,c)=>{const m=n%10,h=n%100;return n+" "+(m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c)};
 const words=n=>num(n,"слово","слова","слов"),of=l=>CATALOG.filter(p=>p.level===l),total=ps=>new Set(ps.flatMap(p=>p.cards.map(c=>c[1]))).size;
 // частые глаголы есть в нескольких темах, считаем их один раз
@@ -53,13 +54,7 @@ const privacy=()=>`<article class="card abt priv"><h1>Политика конф�
  <p class="muted small">Обновлено 26 декабря 2026 года</p></article>`;
 const OWN={"/developer":developer,"/privacy":privacy};
 
-// ===== правила: der, die, das, множественное число, Dativ =====
-// слово на кнопке: нажал и услышал
-const de=(t,x="")=>`<button class="rw" data-a="say" data-t="${esc(t)}" lang="de">${t.replace(/^(der|die|das)(?= )/,'<span class="g-$1">$1</span>')}${x?`<small lang="ru">${x}</small>`:""}</button>`;
-const ws=(...l)=>`<div class="rws">${l.map(x=>Array.isArray(x)?de(...x):de(x)).join("")}</div>`;
-const tile=(c,h,t,w)=>`<section class="rg r-${c}"><h3 lang="de">${h}</h3><p>${t}</p>${w}</section>`;
-const part=(h,p="")=>`<div class="sec"><h2>${h}</h2>${p&&`<p>${p}</p>`}</div>`;
-const play=(g,t)=>`<div class="rplay card cont"><div><small>Закрепи в игре</small><b>${t}</b></div><button class="btn co" data-a="game" data-g="${g}" data-id="all" data-from="games">Играть</button></div>`;
+// ===== правила: der, die, das, множественное число, Dativ. Склонение и порядок слов лежат в grammar.js =====
 // сколько таких слов в наших темах: считаем, а не выдумываем
 const NOUNS=[...new Set(CATALOG.flatMap(p=>p.cards.filter(c=>/^(der|die|das) \S+$/.test(c[1])&&!/Только множественное/.test(c[3]||"")).map(c=>c[1])))];
 const share=(end,art)=>{const l=NOUNS.filter(w=>w.endsWith(end));return[l.filter(w=>w.startsWith(art)).length,l.length]};
@@ -94,6 +89,7 @@ export const RULES={
  ${tile("der","без окончания","Слова с <b>der</b> и <b>das</b> на -er, -el, -en и все на -chen. Иногда меняется только гласная.",ws(["die Lehrer","учителя"],["die Fenster","окна"],["die Äpfel","яблоки"],["die Gärten","сады"]))}
  ${tile("das","-s","Слова из других языков и слова на -a, -i, -o, -y.",ws(["die Autos","машины"],["die Hobbys","хобби"],["die Hotels","отели"]))}</div>
  ${part("Что запомнить отдельно")}<div class="card abt"><ul><li>Некоторые слова меняют конец: das Museum, <b>die Museen</b>; das Konto, <b>die Konten</b>; die Firma, <b>die Firmen</b>.</li><li>Есть слова только во множественном числе: <b>die Eltern</b> (родители), <b>die Leute</b> (люди).</li><li>А эти обычно стоят в единственном: <b>das Obst</b> (фрукты), <b>die Milch</b> (молоко), <b>das Wetter</b> (погода).</li><li>После предлогов с Dativ добавляется ещё -n: <b>mit den Kindern</b>. Не нужно, если слово уже кончается на -n или -s.</li></ul></div>${play("plural","Один и много: выбери форму")}`},
+...GRAMMAR,
 "dativ":{name:"Предлоги с Dativ",sub:"aus, bei, mit, nach, seit, von, zu",
  title:"Предлоги с Dativ: aus, bei, mit, nach, seit, von, zu | Umlautik",h1:"Предлоги с Dativ в немецком",
  desc:"Семь немецких предлогов, после которых всегда Dativ: aus, bei, mit, nach, seit, von, zu. Как меняется артикль, слияния beim, vom, zum, zur и примеры с озвучкой.",
@@ -132,7 +128,7 @@ export function metaOf(path){const m=(title,desc,h1,o={})=>({title,desc,h1,path,
  if(path==="/games")return m("Игры на немецкие слова и артикли der, die, das | Umlautik","Бесплатные игры для изучения немецкого: угадай артикль der, die, das, множественное число, слова на слух, собери слово и фразу, подбор пар на время.","Игры для изучения немецких слов");
  if(path==="/catalog")return m("Немецкие слова по темам с переводом: A1, A2, B1 | Umlautik",`${words(ALL)} по темам: еда, дом, семья, город, работа, путешествия. Перевод на русский, артикль, множественное число, пример и озвучка.`,"Немецкие слова по темам",{crumbs:[["/catalog","Темы"]]});
  if(path==="/level")return m("Тест на уровень немецкого по словам: A1, A2, B1 | Umlautik","Бесплатный тест на словарный запас немецкого: до 18 слов, пара минут. Покажет примерный уровень A1, A2 или B1 и подскажет, какие темы учить дальше.","Тест на уровень немецкого",{crumbs:[[path,"Тест на уровень"]]});
- if(path==="/rules")return m("Правила немецкого простыми словами: артикли, Dativ | Umlautik","Коротко и с примерами: как определить der, die, das, как образовать множественное число и какие предлоги требуют Dativ. Каждое слово можно послушать.","Правила немецкого",{crumbs:[[path,"Правила"]]});
+ if(path==="/rules")return m("Правила немецкого простыми словами: артикли, порядок слов | Umlautik","Коротко и с примерами: der, die, das, склонение артиклей и местоимений, порядок слов, отрицание nicht и kein, предлоги с Dativ, глаголы. Примеры можно послушать.","Правила немецкого",{crumbs:[[path,"Правила"]]});
  const r=path.match(/^\/rules\/([a-z-]+)$/)?.[1];if(r)return Object.hasOwn(RULES,r)?m(RULES[r].title,RULES[r].desc,RULES[r].h1,{rule:r,crumbs:[["/rules","Правила"],[path,RULES[r].name]]}):null;
  if(path==="/developer")return m("О разработчике: Леван Лазаров, дизайнер и фулстак | Umlautik","Umlautik сделал Леван Лазаров, дизайнер и фулстак-разработчик из Тбилиси. Чем занимается, другие проекты и контакты: сайт lazarov.ru, Телеграм, почта.","О разработчике",{crumbs:[[path,"О разработчике"]]});
  if(path==="/privacy")return m("Политика конфиденциальности | Umlautik","Какие данные хранит Umlautik, зачем нужны куки и Яндекс Метрика, как отказаться от статистики и удалить аккаунт.","Политика конфиденциальности",{crumbs:[[path,"Конфиденциальность"]]});
@@ -148,7 +144,7 @@ const why=(q,a)=>`<details class="why"><summary>${q}</summary><p>${a}</p></detai
 // текст внизу страницы, виден всем
 export function about(path){const m=metaOf(path);if(!m)return"";if(OWN[path])return OWN[path]();
  if(m.rule)return RULES[m.rule].html().replace(/([\s>])(-[a-zäöü]+)(?=[\s,.:;<])/g,'$1<span class="nw">$2</span>')+part("Другие правила")+ruleCards(m.rule);
- if(path==="/rules")return ruleCards()+`<div class="card abt"><p>Правил в немецком много, поэтому здесь только то, без чего не собрать фразу: артикль, множественное число, предлоги и глаголы. Примеры можно послушать, а слова из правил выучить карточками.</p></div>`;
+ if(path==="/rules")return ruleCards()+`<div class="card abt"><p>Правил в немецком много, поэтому здесь только то, без чего не собрать фразу: артикли, местоимения, порядок слов, отрицание, предлоги и глаголы. Примеры можно послушать, а слова из правил выучить карточками.</p></div>`;
  if(path==="/level")return`<div class="card abt"><p>Тест показывает слово и пять ответов: четыре перевода и «Не знаю». Сначала идут шесть слов уровня A1. Узнал хотя бы четыре, тест перейдёт к A2, потом к B1. Слова каждый раз новые.</p><p>Проверяется только словарный запас. Грамматику, речь и понимание на слух он не измеряет, поэтому уровень примерный. Для официального сертификата нужен экзамен.</p></div>`;
  if(path==="/")return`<div class="sec"><h2>Как это работает</h2></div><div class="how">
   <section class="h-num"><h3>${words(ALL)} по темам</h3><p>У каждого перевод, пример и озвучка, у существительных артикль, множественное число и родительный падеж.</p><div class="hl">${Object.keys(LEVELS).map(l=>lvl(l,"Слова "+l)).join("")}</div></section>

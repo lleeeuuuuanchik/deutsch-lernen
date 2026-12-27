@@ -338,6 +338,52 @@ spielen|играть|spielte – hat gespielt|Die Kinder spielen im Garten.
 bringen|приносить|brachte – hat gebracht|Können Sie mir ein Glas Wasser bringen?
 br15@sehen|видеть, смотреть|er sieht, sah – hat gesehen|Ich kann nichts sehen.
 br18@fallen|падать|er fällt, fiel – ist gefallen|Du darfst nicht fallen.`],
+["a1-pronomen","A1","Личные местоимения",`
+ich|я|Akk. mich, Dat. mir|Hallo, ich bin Anna.
+du|ты|Akk. dich, Dat. dir|Hallo Paul, bist du müde?
+er|он|Akk. ihn, Dat. ihm|Das ist Paul, er wohnt in Berlin.
+sie|она, они, Вы (с большой буквы)|Akk. sie, Dat. ihr (ей), ihnen (им), Ihnen (Вам)|Das ist Anna, sie wohnt in Köln.
+es|оно|Akk. es, Dat. ihm|Das Kind schläft, es ist müde.
+wir|мы|Akk. uns, Dat. uns|Mein Bruder und ich, wir sind ein Team.
+ihr|вы (друзьям), ей|Akk. euch, Dat. euch|Anna und Paul, seid ihr zu Hause?
+mich|меня|Akkusativ: ich – mich|Ich bin morgen zu Hause, ruf mich an.
+mir|мне|Dativ: ich – mir|Das ist zu schwer, hilf mir bitte.
+dich|тебя|Akkusativ: du – dich|Du bist so lustig, ich mag dich.
+dir|тебе|Dativ: du – dir|Du bist krank, ich helfe dir.
+ihn|его|Akkusativ: er – ihn|Das ist mein Bruder, kennst du ihn?
+ihm|ему|Dativ: er – ihm, es – ihm|Paul ist krank, wir helfen ihm.
+uns|нас, нам|Akkusativ, Dativ: wir – uns|Wir sind zu Hause, kommst du zu uns?
+euch|вас, вам|Akkusativ, Dativ: ihr – euch|Ihr seid so nett, ich mag euch.
+ihnen|им, Вам (с большой буквы)|Dativ: sie – ihnen, Sie – Ihnen|Meine Eltern sind alt, ich helfe ihnen.`],
+["a1-possessiv","A1","Притяжательные местоимения",`
+mein Bruder|мой брат|Akk. meinen Bruder, Dat. meinem Bruder|Das ist mein Bruder.
+meine Schwester|моя сестра|Akk. meine Schwester, Dat. meiner Schwester|Das ist meine Schwester.
+dein Auto|твоя машина|Akk. dein Auto, Dat. deinem Auto|Wo steht dein Auto?
+deine Nummer|твой номер|Akk. deine Nummer, Dat. deiner Nummer|Wie ist deine Nummer?
+sein Chef|его начальник|Akk. seinen Chef, Dat. seinem Chef|Paul sagt, sein Chef ist sehr nett.
+seine Frau|его жена|Akk. seine Frau, Dat. seiner Frau|Das sind Paul und seine Frau.
+ihr Mann|её муж|Akk. ihren Mann, Dat. ihrem Mann|Das sind Anna und ihr Mann.
+ihre Kinder|её дети, их дети|Akk. ihre Kinder, Dat. ihren Kindern|Anna sagt, ihre Kinder sind krank.
+unser Haus|наш дом|Akk. unser Haus, Dat. unserem Haus|Hier wohnen wir, das ist unser Haus.
+unsere Stadt|наш город|Akk. unsere Stadt, Dat. unserer Stadt|Wir lieben unsere Stadt.
+euer Hund|ваша собака (друзьям)|Akk. euren Hund, Dat. eurem Hund|Wie heißt euer Hund?
+eure Wohnung|ваша квартира (друзьям)|Akk. eure Wohnung, Dat. eurer Wohnung|Ist eure Wohnung groß?
+Ihr Name|Ваше имя, Ваша фамилия|Akk. Ihren Namen, Dat. Ihrem Namen|Wie ist Ihr Name?
+Ihre Adresse|Ваш адрес|Akk. Ihre Adresse, Dat. Ihrer Adresse|Wie ist Ihre Adresse?`],
+["a1-nein","A1","Отрицание",`
+nein|нет||Kommst du? Leider nein.
+nicht|не||Ich verstehe das nicht.
+kein|никакой, ни одного|Akk. keinen, Dat. keinem|Das ist kein Problem.
+doch|нет, наоборот (в ответ на отрицание)||Kommst du nicht? Aber doch!
+nichts|ничего||Ich kann nichts sehen.
+niemand|никто|Akk. niemanden, Dat. niemandem|Hier wohnt niemand.
+nie|никогда||Sie trinkt nie Kaffee.
+nirgends|нигде||Ich kann den Schlüssel nirgends finden.
+noch nicht|ещё не||Ich bin noch nicht fertig.
+noch nie|ещё никогда||Ich war noch nie in Berlin.
+nicht mehr|больше не||Er wohnt nicht mehr hier.
+gar nicht|совсем не||Das ist gar nicht teuer.
+auch nicht|тоже не||Ich weiß es auch nicht.`],
 ["a1-schule","A1","Учёба и класс",`
 die Schule|школа|die Schulen|Die Schule beginnt um acht.
 der Lehrer|учитель|die Lehrer|Der Lehrer erklärt die Regel.
@@ -635,6 +681,6 @@ von Anfang an|с самого начала||Das war von Anfang an klar.
 in Ruhe|спокойно||Lies das bitte in Ruhe.
 auf einmal|вдруг, за один раз||Da war auf einmal alles still.`]];
 // «lt5@das Hotel»: слово переехало из другой темы, id прежний, чтобы не потерялись прогресс и озвучка
-const slug=t=>t.toLowerCase().replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss").replace(/[^a-z0-9]+/g,"-");
+export const slug=t=>t.toLowerCase().replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss").replace(/[^a-z0-9]+/g,"-");
 export const CATALOG=[...RAW,...STRONG,...GOVERN].map(([id,level,title,txt])=>({id,level,title,cards:txt.trim().split("\n").map(l=>{const [h,d,f,ex,gov]=l.split("|"),[t,own]=h.split("@").reverse();
   return[own||id+"-"+slug(t),t,d,[f==="pl"?"Только множественное число":f&&(/^(der|die|das) \S+$/.test(t)?"Plural: "+f:f),ex,gov].filter(Boolean).join("\n")]})}));

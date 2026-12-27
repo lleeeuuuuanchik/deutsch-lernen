@@ -42,6 +42,10 @@ const T = {
     assert.match(await text(g), /Прогресс не сохранится/); await click(g, '[data-a=take]'); await click(g, '[data-a=open]')
     assert.match(await text(g), /die Stadt/); return g
   },
+  async 'при обновлении не мелькает гостевая главная'() {
+    const g = await open('', base(), () => { const f = () => { const e = document.querySelector('.boot'); if (e && document.querySelector('#ssr')) { window.seen = (window.seen || 0) + 1; if (getComputedStyle(e).opacity !== '1') window.leak = (window.leak || 0) + 1 } requestAnimationFrame(f) }; f() })
+    await go(g, ''); const r = await g.evaluate(() => [window.seen > 0, window.leak || 0]); assert.deepEqual(r, [true, 0]); return g
+  },
   async 'карточку удалили в другой вкладке'() {
     const g = await open('cards?set=my', base()), h = await g.browserContext().newPage()
     await go(h, ''); await h.evaluate(k => { const d = JSON.parse(localStorage[k]); d.sets[0].cards.shift(); localStorage[k] = JSON.stringify(d) }, KEY)
