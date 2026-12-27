@@ -152,6 +152,12 @@ const T = {
     }
     assert.deepEqual(g.errs, []); return g
   },
+  async 'поддержать: ссылка открывается отдельно и считается один раз'() {
+    const g = await open('support', null, () => { window.log = []; const f = console.info; console.info = (...a) => { window.log.push(a.join(' ')); f(...a) }; localStorage['wortschatz-debug'] = '1'; localStorage['wortschatz-cookies'] = '1'; addEventListener('click', e => { window.stopped = e.defaultPrevented; e.preventDefault() }) })
+    const a = await g.$eval('[data-pay]', e => [e.href, e.target, e.rel]); assert.match(a[0], /^https:\/\/t\.tb\.ru\//); assert.deepEqual(a.slice(1), ['_blank', 'noopener'])
+    await click(g, '[data-pay]'); assert.equal(await g.evaluate(() => window.stopped), false); assert.equal(await g.evaluate(() => window.log.filter(x => x.includes('support_click')).length), 1)
+    await click(g, '.ft [data-to=priv]'); await click(g, '.ft [data-to=sup]'); assert.match(await text(g), /Леван Л\./); assert.deepEqual(g.errs, []); return g
+  },
   async 'первый запуск: уровень, темы, цель и сразу занятие'() {
     const g = await open(''); await click(g, '[data-a=start]'); await click(g, '[data-a=stl][data-v=A1]')
     assert.ok(await g.$('[data-a=stn]:disabled')); await click(g, '[data-id=a1-stadt]'); await click(g, '[data-id=a1-essen]'); await click(g, '[data-id=a1-essen]')

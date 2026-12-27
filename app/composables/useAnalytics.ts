@@ -89,6 +89,7 @@ export interface AnalyticsEvents extends
 	shared_set_add: { words_count: number };
 	signup_complete: Empty;
 	login_complete: Empty;
+	support_click: Empty;
 	pwa_install: Empty;
 	reminder_enable: Empty;
 	voice_download: Empty;

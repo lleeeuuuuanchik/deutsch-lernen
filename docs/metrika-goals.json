@@ -741,6 +741,16 @@
 			"favorite": false
 		},
 		{
+			"id": "support_click",
+			"name": "Нажали «Поддержать»",
+			"group": "Свои слова и аккаунт",
+			"condition": "На странице /support нажата кнопка перевода. Сам перевод идёт в Т-Банке, его сайт не видит",
+			"params": [],
+			"file": "app/game/main.js",
+			"priority": "средний",
+			"favorite": false
+		},
+		{
 			"id": "pwa_install",
 			"name": "Сайт установлен",
 			"group": "Свои слова и аккаунт",
