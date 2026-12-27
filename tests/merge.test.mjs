@@ -70,3 +70,8 @@ test('случайные правки с трёх устройств сходя�
     assert.ok(eq(dev[0].d, dev[1].d) && eq(dev[1].d, dev[2].d), 'разошлись'); assert.equal(srv.xp, gain); assert.equal(srv.xpd[1] || 0, gain)
   }
 })
+test('ошибки: разобранная на одном устройстве не возвращается, новые складываются', () => {
+  const at = (miss, upd) => ({ sets: [], seen: {}, prefs: {}, best: {}, xp: 0, upd, miss })
+  assert.deepEqual(merge(at({ 'w:a': 1, 'art:b': 1 }, 1), at({ 'art:b': 1, 'pl:c': 2 }, 2), at({ 'w:a': 1, 'art:b': 1, 'rule:satz/x': 2 }, 3)).miss, { 'art:b': 1, 'pl:c': 2, 'rule:satz/x': 2 })
+  assert.deepEqual(merge(at({}, 1), at({ 'w:a': 1 }, 2), { ...at({}, 1), miss: undefined }).miss, { 'w:a': 1 })
+})

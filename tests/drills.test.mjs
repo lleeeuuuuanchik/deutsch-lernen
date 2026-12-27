@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BANK, SIZE, VERBS, verbOpts, makeDrill, tiles, check, gov } from '../app/game/drills.js'
+import { BANK, SIZE, VERBS, verbOpts, makeDrill, tiles, check, gov, keyOf, taskOf } from '../app/game/drills.js'
 import { RULES } from '../app/game/pages.js'
 import { CATALOG } from '../app/game/catalog.js'
 
@@ -34,4 +34,12 @@ test('управление: в примере пропущен именно пр
     const l = c[3].split('\n'), q = gov({ t: c[1], b: c[1].replace(/ \S+$/, ''), ru: c[2], ex: l.at(-2), key: l.at(-1) })
     assert.ok(q.s, c[1]); assert.equal(q.s.join(q.gap), l.at(-2))
   }
+})
+test('ошибку можно найти по имени задания, и это то же задание', () => {
+  for (const r of Object.keys(RULES)) for (let n = 0; n < 30; n++) {
+    const l = makeDrill(r); assert.equal(new Set(l.map(q => keyOf(r, q))).size, SIZE)
+    for (const q of l) { const x = taskOf(keyOf(r, q)); assert.deepEqual([x?.a, x?.ru, x?.f], [q.a, q.ru, q.f], keyOf(r, q)); if (x.o) assert.equal(x.o.filter(o => check(x, o).ok).length, 1) }
+  }
+  for (const [r, l] of Object.entries(BANK)) assert.equal(new Set(l.map(q => keyOf(r, q))).size, l.length, r)
+  for (const k of ['', 'satz', 'satz/Такого нет.', 'nope/x', 'verben/нет/past', 'constructor/x']) assert.ok(!taskOf(k), k)
 })

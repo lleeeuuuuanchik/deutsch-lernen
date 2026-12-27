@@ -166,9 +166,9 @@ export function verbOpts(v,form){
   const weak=two&&st+e+"t"; // слабую форму могла дать и замена гласной
   return shuffle([v[form],...uniq(bad).filter(x=>x!==v[form]&&!(weak&&x.includes(weak))).slice(0,3)])}
 const FORM={er:["Форма для er, sie, es","er "],past:["Präteritum: вчера он …","er "],part:["Partizip II с hat или ist","er "]};
-const verb=v=>{const forms=["past","part",...v.er?["er"]:[]],form=forms[Math.random()*forms.length|0],why=`${v.inf} – ${v.past} – ${v.part}${v.er?`, er ${v.er}`:""}`;
+const verb=(v,f)=>{const forms=["past","part",...v.er?["er"]:[]],form=forms.includes(f)?f:forms[Math.random()*forms.length|0],why=`${v.inf} – ${v.past} – ${v.part}${v.er?`, er ${v.er}`:""}`;
   const typed=form!=="er"&&!TWO.has(v.inf)&&(Math.random()<.35||verbOpts(v,form).length<3);
-  return{i:v.inf,k:typed?"type":"pick",lab:FORM[form][0],w:v.inf,...!typed&&{o:verbOpts(v,form)},a:v[form],ru:v.ru,why,say:v.inf,full:FORM[form][1]+v[form]}};
+  return{i:v.inf,f:form,k:typed?"type":"pick",lab:FORM[form][0],w:v.inf,...!typed&&{o:verbOpts(v,form)},a:v[form],ru:v.ru,why,say:v.inf,full:FORM[form][1]+v[form]}};
 
 // ===== Глаголы: управление =====
 const base=t=>t.replace(/ (an|auf|aus|für|in|mit|nach|über|um|unter|von|vor|zu)$/,"");
@@ -187,6 +187,13 @@ export const SIZE=10;
 export function makeDrill(r,mine=new Set()){const all=shuffle(BANK[r]||GEN[r]());
   const own=BANK[r]?[]:all.filter(q=>mine.has(q.say)||mine.has(q.w)).slice(0,SIZE/2);
   return shuffle([...own,...all.filter(q=>!own.includes(q))].slice(0,SIZE)).map(q=>q.k==="pick"&&!q.keep?{...q,o:shuffle(q.o)}:q)}
+// постоянное имя задания для списка ошибок: у написанных это вид и само предложение, у глаголов ещё и форма
+export const keyOf=(r,q)=>r+"/"+(BANK[r]?q.k+"/"+q.say:q.f?q.i+"/"+q.f:q.i);
+// задание по имени; пусто, если его больше нет
+const POOL={};
+export function taskOf(key){const n=key.indexOf("/"),r=key.slice(0,n),id=key.slice(n+1);if(n<0||!Object.hasOwn(BANK,r)&&!Object.hasOwn(GEN,r))return;
+  const v=r==="verben"&&VERBS.find(v=>v.inf===id.split("/")[0]),q=v?verb(v,id.split("/")[1]):r==="verben"?null:(POOL[r]??=BANK[r]||GEN[r]()).find(q=>keyOf(r,q)===key);
+  return q&&(q.k==="pick"&&!q.keep?{...q,o:shuffle(q.o)}:q)}
 // плитки для сборки предложения: точку и вопрос в конце не показываем
 export const tiles=q=>q.a.replace(/[.?!]$/,"").split(" ");
 const flat=s=>s.replace(/[.?!]$/,"").toLowerCase().replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss").replace(/\s+/g," ").trim();

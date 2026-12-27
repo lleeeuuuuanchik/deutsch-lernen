@@ -25,13 +25,13 @@ interface Host {
 }
 
 const WORDS = [5, 10, 20, 50, 100, 250, 500, 1000] as const, STREAKS = [3, 7, 14, 30] as const, DAYS = [1, 3, 7, 14, 30] as const;
-const TRAIN = ["train", "cards", "learn", "test", "write", "rule"];
+const TRAIN = ["train", "cards", "learn", "test", "write", "rule", "mistakes"];
 const OPEN = "wortschatz-open", FIRST = "wortschatz-first", LOST_AFTER = 30 * 60e3;
 const ALL = CATALOG as unknown as Pack[], PACKS = new Map(ALL.map(p => [p.id, p]));
 let h: Host;
 let live: { v: View; sn: Session } | null = null;
 
-export const isPublic = (id: string) => PACKS.has(id) || id === "all" || id === "hard";
+export const isPublic = (id: string) => PACKS.has(id) || id === "all" || id === "hard" || id === "mistakes";
 const topic = (id: string) => ({ topic_id: isPublic(id) || id.startsWith("rule-") ? id : "own", ...(PACKS.has(id) && { level: PACKS.get(id)!.level }) });
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n) || 0));
 const accuracy = (ok: number, no: number) => clamp(ok / (ok + no || 1) * 100);

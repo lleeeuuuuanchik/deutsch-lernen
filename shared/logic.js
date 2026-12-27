@@ -56,7 +56,7 @@ export function heal(V,has){const ok=x=>has(x),cut=o=>Object.fromEntries(Object.
 // снимок занятия или копия с устройства: у набора должны быть карточки, у карточки id, слово и перевод
 export const goodSet=s=>!!s&&typeof s.id==="string"&&Array.isArray(s.cards)&&s.cards.every(c=>c&&c.id&&typeof c.t==="string"&&typeof c.d==="string");
 // всё, что приходит снаружи (хранилище, копия, облако), проходит здесь один раз, дальше данным можно верить. null: это не наши данные
-const obj=x=>!!x&&typeof x==="object"&&!Array.isArray(x),MAPS=["seen","prefs","best","xpd","log","aw","st","gs","plan"],NUMS=["xp","upd"];
+const obj=x=>!!x&&typeof x==="object"&&!Array.isArray(x),MAPS=["seen","prefs","best","xpd","log","aw","st","gs","plan","miss"],NUMS=["xp","upd"];
 export const clean=s=>{if(!obj(s)||!Array.isArray(s.sets)||!s.sets.every(goodSet))return null;const o={...s};
   for(const k of MAPS)if(k in o&&!obj(o[k]))delete o[k];for(const k of NUMS)if(k in o&&!Number.isFinite(o[k]))delete o[k];
   if("an" in o&&!(obj(o.an)&&Number.isFinite(o.an.f)&&obj(o.an.k)&&obj(o.an.d)))delete o.an;

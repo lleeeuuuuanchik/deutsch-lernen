@@ -152,6 +152,23 @@ const T = {
     }
     assert.deepEqual(g.errs, []); return g
   },
+  async 'мои ошибки: попадают из игры и правила, уходят после верного ответа'() {
+    const g = await open('', { ...base(), xp: 5, st: { rounds: 1 } }); await g.evaluate(() => { Math.random = () => 0.5 })
+    await click(g, '[data-a=tab][data-to=games]'); assert.doesNotMatch(await text(g), /Мои ошибки/); await click(g, '[data-a=game][data-g=art]')
+    // ошибаемся в первом слове, дальше отвечаем верно: в этом же раунде ошибка не уходит
+    const art = () => g.evaluate(k => { dispatchEvent(new Event('pagehide')); const id = JSON.parse(sessionStorage['wortschatz-view']).V.q[0].id; return JSON.parse(localStorage[k]).sets[0].cards.find(c => c.id === id).t.slice(0, 3) }, KEY)
+    const a0 = await art(); await click(g, `.arts .opt:not(.a-${a0})`); await click(g, '#rnext')
+    while (!(await g.$('.fin'))) { await click(g, '.arts .a-' + await art()); await click(g, '#rnext') }
+    let m = Object.keys((await db(g)).miss); assert.equal(m.length, 1); assert.match(m[0], /^art:/)
+    await go(g, 'practice?rule=satz'); const ok = await right(g); if (await g.$('[data-a=dskip]')) await click(g, '[data-a=dskip]'); else await g.evaluate(ok => [...document.querySelectorAll('[data-a=dopt]')].find(x => x.dataset.o !== ok).click(), ok)
+    m = Object.keys((await db(g)).miss); assert.equal(m.length, 2); await go(g, ''); assert.match(await text(g), /2 ошибки ждут разбора/)
+    await click(g, '[data-a=tab][data-to=mist]'); assert.match(await text(g), /Артикли[^]*Правила/); assert.equal(await g.evaluate(() => location.pathname), '/mistakes'); await g.reload(); await ready(g)
+    await click(g, '[data-a=game][data-g=mistakes]'); assert.equal(await art(), a0); await g.reload(); await ready(g); await click(g, '.arts .a-' + a0); assert.equal(Object.keys((await db(g)).miss).length, 1)
+    await click(g, '#rnext'); assert.match(await text(g), /Дальше: правила/); await click(g, '.dock [data-a=drill]')
+    const v = await right(g); if (await g.$('[data-a=dopt]')) await g.evaluate(v => [...document.querySelectorAll('[data-a=dopt]')].find(x => x.dataset.o === v).click(), v); else for (const w of v.replace(/[.?!]$/, '').split(' ')) await g.evaluate(w => [...document.querySelectorAll('[data-a=dput]:not(:disabled)')].find(x => x.textContent === w).click(), w)
+    await click(g, '[data-a=dnext]'); assert.deepEqual((await db(g)).miss, {}); assert.equal((await db(g)).best['rule:mistakes'], undefined); await click(g, '.dock [data-a=nav]'); assert.match(await text(g), /Ошибок нет/)
+    await go(g, 'play?set=mistakes&game=mistakes&from=mist'); assert.match(await text(g), /Ошибок нет/); await go(g, 'practice?rule=mistakes'); assert.match(await text(g), /Ошибок нет/); assert.deepEqual(g.errs, []); return g
+  },
   async 'поддержать: ссылка открывается отдельно и считается один раз'() {
     const g = await open('support', null, () => { window.log = []; const f = console.info; console.info = (...a) => { window.log.push(a.join(' ')); f(...a) }; localStorage['wortschatz-debug'] = '1'; localStorage['wortschatz-cookies'] = '1'; addEventListener('click', e => { window.stopped = e.defaultPrevented; e.preventDefault() }) })
     const a = await g.$eval('[data-pay]', e => [e.href, e.target, e.rel]); assert.match(a[0], /^https:\/\/t\.tb\.ru\//); assert.deepEqual(a.slice(1), ['_blank', 'noopener'])

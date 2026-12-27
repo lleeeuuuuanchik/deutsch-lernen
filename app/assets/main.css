@@ -568,6 +568,8 @@ body.hasbar .cook{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px)}
 @media(max-width:359px){.dtab :is(th,td){padding:9px 2px;font-size:13px}.dtab :is(thead,tbody) th{font-size:12px}.dtab td b.e{padding:1px}}
 /* поддержать */
 a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}.supc{margin-top:24px}
+/* мои ошибки: корзина удаляет само слово, здесь её легко перепутать с «убрать ошибку» */
+.mist [data-a=wdel]{display:none}.seth .btns{display:flex;flex-wrap:wrap;gap:16px 12px;margin-top:28px}.seth .btns .btn{margin-top:0}@media(max-width:639px){.seth .btns .btn{width:100%}}
 @media(max-width:359px){a.btn.big{padding-inline:12px}.ft nav{gap:14px 8px}.ft nav a{gap:6px;padding:0 8px;font-size:13px}}
 /* упражнения к правилам и первый запуск */
 button.rc{border:0;font:inherit;text-align:left;justify-content:start;cursor:pointer}button.rc b{font-size:22px;font-weight:600}.gram .rc{min-height:120px;padding:20px}@media(min-width:360px) and (max-width:767px){.gram{grid-template-columns:1fr 1fr;gap:14px 12px}.gram .rc{padding:14px;border-radius:22px}.gram .rc b{font-size:17px}.gram .rc span{font-size:13px;line-height:1.3}.gram .rc:last-child:nth-child(odd){grid-column:1/-1}}

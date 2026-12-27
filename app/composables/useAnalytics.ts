@@ -5,7 +5,7 @@ export const COOKIE_KEY = "wortschatz-cookies";
 const DEBUG_KEY = "wortschatz-debug";
 
 export type Level = "A1" | "A2" | "B1";
-export type TrainingType = "train" | "cards" | "learn" | "test" | "write" | "rule";
+export type TrainingType = "train" | "cards" | "learn" | "test" | "write" | "rule" | "mistakes";
 export type GameType = "cloze" | "plural" | "art" | "hear" | "build" | "phrase" | "flash" | "match";
 
 // Добавляются сами ко всем событиям, кроме audio_play
