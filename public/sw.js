@@ -32,8 +32,10 @@ self.addEventListener('message', e => e.waitUntil((async () => {
 // плеер просит звук кусками, а Safari без ответа 206 его не играет
 async function part(req, res) {
   const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get('range') || '')
-  if (!m) return res
+  // ошибку сервера отдаём как есть, а не под видом звука
+  if (!m || res.status !== 200 || m[2] && +m[2] < +m[1]) return res
   const b = await res.arrayBuffer(), from = +m[1], to = m[2] ? Math.min(+m[2], b.byteLength - 1) : b.byteLength - 1
+  if (from >= b.byteLength) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${b.byteLength}` } })
   return new Response(b.slice(from, to + 1), { status: 206, headers: { 'content-type': 'audio/mpeg', 'content-range': `bytes ${from}-${to}/${b.byteLength}`, 'content-length': String(to - from + 1), 'accept-ranges': 'bytes' } })
 }
 

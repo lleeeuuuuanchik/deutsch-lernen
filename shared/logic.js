@@ -11,9 +11,10 @@ export const uniq=cards=>{const m=new Map();for(const c of cards){const l=m.get(
 
 // ===== Проверка ответа =====
 // артикль можно пропустить, но нельзя назвать другой. Строже только «Напиши» в тренировке, там без артикля не засчитываем: checkType в main.js
-const DEF=/^(der|die|das) /,bare=x=>x.replace(/^(der|die|das|den|dem|ein|eine) /,"");
+// падеж и «ein» можно, если род тот же: «den Hund» и «ein Haus» верно, «den Haus» и «eine Haus» нет
+const ARTS=/^(der|die|das|den|dem|ein|eine) /,FITS={der:["der","den","dem","ein"],das:["das","dem","ein"],die:["die","eine"]},bare=x=>x.replace(ARTS,"");
 export const isRight=(given,ans)=>{const g=norm(given);if(!g)return false;
-  return[ans,ans.replace(/\([^)]*\)/g,"")].flatMap(x=>x.split(/[,;/]/)).map(norm).filter(Boolean).concat(norm(ans)).some(a=>{if(a===g)return true;const p=a.match(DEF)?.[1],q=g.match(DEF)?.[1];return!(p&&q&&p!==q)&&bare(a)===bare(g)})};
+  return[ans,ans.replace(/\([^)]*\)/g,"")].flatMap(x=>x.split(/[,;/]/)).map(norm).filter(Boolean).concat(norm(ans)).some(a=>{if(a===g)return true;const p=FITS[a.match(ARTS)?.[1]],q=g.match(ARTS)?.[1];return!(p&&q&&!p.includes(q))&&bare(a)===bare(g)})};
 
 // ===== Интервальные повторения: чем лучше помнишь слово, тем позже оно вернётся =====
 export const GAP=[0,1,3,7,14,30,60],REP=["lv","bx","due","er"];
@@ -53,6 +54,10 @@ export function heal(V,has){const ok=x=>has(x),cut=o=>Object.fromEntries(Object.
     V.q=V.q.filter(e=>ok(e.id));V.total-=n-V.q.length;V.bad=cut(V.bad);V.fin=V.fin.filter(ok);if(!V.total)return"end";return!cur||ok(cur.id)?"same":"new"}
   if(V.v==="flash"&&!V.end){if(V.pool.every(ok)&&ok(V.cur)&&ok(V.show))return"";V.pool=V.pool.filter(ok);if(!V.pool.length)return"end";return ok(V.cur)&&ok(V.show)?"same":"new"}
   return""}
+// ===== Редактор: набор мог поменяться в другой вкладке, пока его правили здесь =====
+// was: строки при открытии, rows: после правки, now: в наборе сейчас. Нетронутую строку берём из now, добавленные там слова не теряем
+export function rebase(was,rows,now){if(!was)return rows;const by=l=>new Map(l.map(r=>[r.id,r])),W=by(was),N=by(now),R=by(rows),kept=r=>{const w=W.get(r.id);return w&&["t","d","n"].every(k=>(w[k]||"")===(r[k]||""))};
+  return[...rows.flatMap(r=>!kept(r)?[r]:N.has(r.id)?[N.get(r.id)]:[]),...now.filter(r=>!W.has(r.id)&&!R.has(r.id))]}
 // снимок занятия или копия с устройства: у набора должны быть карточки, у карточки id, слово и перевод
 export const goodSet=s=>!!s&&typeof s.id==="string"&&Array.isArray(s.cards)&&s.cards.every(c=>c&&c.id&&typeof c.t==="string"&&typeof c.d==="string");
 // всё, что приходит снаружи (хранилище, копия, облако), проходит здесь один раз, дальше данным можно верить. null: это не наши данные
@@ -63,10 +68,14 @@ const PREFS={goal:num,dir:v=>v==="td"||v==="dt",theme:v=>["light","dark","auto"]
 const goodPlan=p=>num(p.t)&&Array.isArray(p.g)&&p.g.every(k=>/^[a-z]+$/.test(k))&&obj(p.done);
 // id стоит в разметке внутри кавычек
 const safeId=x=>String(x).replace(/[<>"'&]/g,"");
+// уровень это номер в GAP: с дробным или отрицательным срок повторения стал бы NaN
+const REPS={bx:v=>Number.isInteger(v)&&v>=0&&v<GAP.length,due:Number.isInteger,er:v=>Number.isInteger(v)&&v>=0};
+// повтор id: второму даём свой, иначе ответ засчитался бы первому. Имя без случайности, чтобы на всех устройствах вышло одинаково
+const unique=()=>{const had=new Set();return x=>{const id=safeId(x);let r=id;for(let i=2;had.has(r);i++)r=id+"-"+i;had.add(r);return r}};
 export const clean=s=>{if(!obj(s)||!Array.isArray(s.sets)||!s.sets.every(goodSet))return null;const o={...s};
   for(const k of MAPS)if(k in o&&!obj(o[k]))delete o[k];for(const k of NUMS)if(k in o&&!Number.isFinite(o[k]))delete o[k];
   for(const k of COUNTS)if(o[k])o[k]=only(o[k],num);
   if(o.gs)o.gs=only(o.gs,v=>Array.isArray(v)&&v.length===2&&v.every(num));if(o.prefs)o.prefs=only(o.prefs,(v,k)=>!Object.hasOwn(PREFS,k)||PREFS[k](v));
   if(o.plan&&!goodPlan(o.plan))delete o.plan;
   if("an" in o&&!(obj(o.an)&&Number.isFinite(o.an.f)&&obj(o.an.k)&&obj(o.an.d)))delete o.an;
-  o.sets=s.sets.map(x=>({...x,id:safeId(x.id),title:typeof x.title==="string"?x.title:"Набор без названия",cards:x.cards.map(c=>{const y={...c,id:safeId(c.id),lv:[1,2].includes(c.lv)?c.lv:0};if("n" in y&&typeof y.n!=="string")delete y.n;for(const k of ["bx","due","er"])if(k in y&&!num(y[k]))delete y[k];return y})}));return o};
+  const setId=unique(),cardId=unique();o.sets=s.sets.map(x=>({...x,id:setId(x.id),title:typeof x.title==="string"?x.title:"Набор без названия",cards:x.cards.map(c=>{const y={...c,id:cardId(c.id),lv:[1,2].includes(c.lv)?c.lv:0};if("n" in y&&typeof y.n!=="string")delete y.n;for(const k in REPS)if(k in y&&!REPS[k](y[k]))delete y[k];return y})}));return o};

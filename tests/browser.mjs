@@ -44,6 +44,7 @@ const answerRight = g => g.evaluate(k => {
 const click = (g, s) => g.evaluate(s => { const e = document.querySelector(s); if (!e) throw Error('нет ' + s); e.click() }, s)
 const text = g => g.evaluate(() => document.querySelector('#app').innerText)
 const db = g => g.evaluate(k => JSON.parse(localStorage[k]), KEY)
+const signup = async (g, login) => { await g.evaluate(async login => { const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login, password: 'password1', fresh: true }) }); if (!r.ok) throw Error('signup ' + r.status); localStorage['wortschatz-auth'] = await r.text() }, login); await g.reload(); await ready(g) }
 const type = (g, s, v) => g.evaluate((s, v) => { const e = document.querySelector(s); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })) }, s, v)
 const log = o => Object.values(o.log || {}).reduce((a, n) => a + n, 0)
 
@@ -207,6 +208,36 @@ const T = {
     await g.reload(); await ready(g); await click(g, '[data-a=stn]'); await click(g, '[data-a=stg][data-v="100"]'); await click(g, '[data-a=stgo]')
     const d = await db(g); assert.deepEqual(d.sets.map(s => s.id), ['a1-stadt']); assert.equal(d.prefs.goal, 100); assert.match(await text(g), /Новое слово/)
     await go(g, 'start'); assert.equal(await g.evaluate(() => location.pathname), '/'); assert.deepEqual(g.errs, []); return g
+  },
+  async 'удалённый сразу после публикации набор по ссылке не открывается'() {
+    const g = await open('', base()); await signup(g, 'share-1'); await new Promise(r => setTimeout(r, 500))
+    // новый набор: сам он уйдёт на сервер только через 4 секунды
+    await click(g, '.nav [data-to=sets]'); await click(g, '[data-a=new]'); await type(g, '[data-k=t][data-i="0"]', 'der Baum'); await type(g, '[data-k=d][data-i="0"]', 'дерево'); await click(g, '[data-a=esave]'); await click(g, '[data-a=share]'); await g.waitForSelector('#shl')
+    const id = (await g.$eval('#shl', e => e.value)).split('s=')[1], st = () => g.evaluate(id => fetch('/api/share/' + id).then(r => r.status), id); assert.equal(await st(), 200)
+    await click(g, '[data-a=closeb]'); await click(g, '[data-a=drop]'); await click(g, '[data-a=drop]')
+    for (let i = 0; i < 40 && await st() !== 404; i++) await new Promise(r => setTimeout(r, 250))
+    assert.equal(await st(), 404); assert.deepEqual((await db(g)).sets.map(s => s.id), ['my']); return g
+  },
+  async 'редактор в двух вкладках: слова из обеих остаются'() {
+    const g = await open('edit?set=my', base()), h = await g.browserContext().newPage(); await go(h, 'edit?set=my')
+    const add = async (p, t) => { await click(p, '[data-a=erow]'); const n = (await p.$$('[data-k=t]')).length - 1; await type(p, `[data-k=t][data-i="${n}"]`, t); await type(p, `[data-k=d][data-i="${n}"]`, 'п ' + t); await click(p, '[data-a=esave]') }
+    await add(h, 'die Kuh'); await g.waitForFunction(k => localStorage[k].includes('Kuh'), {}, KEY); await new Promise(r => setTimeout(r, 200)); await add(g, 'das Pferd')
+    assert.deepEqual((await db(g)).sets[0].cards.map(c => c.t), ['der Hund', 'die Katze', 'das Haus', 'das Pferd', 'die Kuh']); return g
+  },
+  async 'копия не поместилась: прежние слова на месте и в хранилище'() {
+    const g = await open('profile', base()); await type(g, '#rs', JSON.stringify({ sets: [{ id: 'z', title: 'Чужой', cards: [card('z', 'der Baum', 'дерево')] }] }))
+    await g.evaluate(k => { const f = Storage.prototype.setItem; Storage.prototype.setItem = function (a, v) { if (a === k && v.includes('Baum')) throw new DOMException('x', 'QuotaExceededError'); return f.call(this, a, v) } }, KEY)
+    await click(g, '[data-a=restore]'); assert.match(await g.$eval('.toast', e => e.textContent), /Не поместилось/); assert.deepEqual((await db(g)).sets.map(s => s.id), ['my']); return g
+  },
+  async 'вошёл другой человек: чужой ввод из редактора не показываем, а свой после входа гостя остаётся'() {
+    const g = await open('edit?set=my', base()), title = () => g.$eval('[data-a-input=etitle]', e => e.value)
+    await type(g, '[data-a-input=etitle]', 'Черновик'); await g.evaluate(() => { localStorage['wortschatz-base'] = '{"uid":1}' }); await g.reload(); await ready(g); assert.equal(await title(), 'Черновик')
+    await g.evaluate(() => { localStorage['wortschatz-base'] = '{"uid":2}' }); await g.reload(); await ready(g); assert.equal(await title(), 'Мой'); return g
+  },
+  async 'другое настоящее слово не сходит за опечатку'() {
+    const ask = async w => { const g = await open('play?set=my&game=train', base({}, [card('a', 'leben', 'жить', { lv: 2, bx: 3, due: 1 }), card('b', 'lieben', 'любить', { lv: 2, bx: 3, due: 99999 })]))
+      await type(g, '#rin', w); await g.$eval('#rin', e => e.form.requestSubmit()); await g.waitForSelector('#rnext'); const c = (await db(g)).sets[0].cards[0]; assert.deepEqual(g.errs, []); return c.er ? 'no' : 'ok' }
+    assert.equal(await ask('lieben'), 'no'); assert.equal(await ask('lebem'), 'ok'); assert.equal(await ask('leben'), 'ok')
   },
   async 'предлог после глагола: варианты разные'() {
     const g = await open('catalog/gov-1'); await click(g, '[data-a=take]'); await go(g, 'play?set=gov-1&game=cloze')

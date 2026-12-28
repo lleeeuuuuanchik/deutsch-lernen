@@ -6,7 +6,7 @@ import {ls} from "./ls.js";
 import * as L from "../../shared/logic.js";
 import {parseWords,umlaut,SEPS} from "./import.js";
 import {speak,voice,canSay,hasClip,getVoice,dropVoice,onVoice,VOICE_MB,clipUrl} from "./voice.js";
-import {cloud,start,touch,login,logout,changePass,resetPass,confirmMail,setMail,dropAccount,api} from "./cloud.js";
+import {cloud,start,touch,login,logout,changePass,resetPass,confirmMail,setMail,dropAccount,sync,api} from "./cloud.js";
 import {ENDS,pluralOpts as PO,makeDrill,check,tiles,SIZE,keyOf,taskOf} from "./drills.js";
 import {drillCard} from "./grammar.js";
 import {phone,startPhone,keep,install,remindAt,forget} from "./phone.js";
@@ -201,11 +201,14 @@ function nextRun(){const e=V.q.shift(),put=(x,at)=>V.q.splice(Math.min(at,V.q.le
 const lev=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const r=[i];for(let j=1;j<=b.length;j++)r[j]=Math.min(p[j]+1,r[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=r}return p[b.length]};
 const uml=s=>norm(s).replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue");
 function checkType(v,c){const g=uml(v),w=uml(c.t);if(g===w)return{ok:true};
+  // вышло другое настоящее слово: это не опечатка. ponytail: знаем только слова человека и каталога, полный словарь весил бы мегабайты
+  if(allCards().some(x=>x.t!==c.t&&uml(x.t)===g&&near(x,c)))return{alt:true};
+  const cut=s=>s.replace(/^(der|die|das) /,""),typo=()=>!allCards().some(x=>cut(uml(x.t))===cut(g))&&!CATALOG.some(s=>s.cards.some(x=>cut(uml(x[1]))===cut(g)));
   const m=c.t.match(ART);if(m){const b=uml(m[2]),gb=g.replace(/^(der|die|das) /,"");
     if(gb===b)return{ok:false,msg:"Слово верное, а артикль другой или пропущен."};
-    if(g.startsWith(m[1]+" ")&&b.length>=5&&lev(gb,b)===1)return{ok:true,msg:"Почти без ошибок, проверь одну букву."}}
-  else if(w.length>=5&&lev(g,w)===1)return{ok:true,msg:"Почти без ошибок, проверь одну букву."};
-  if(allCards().some(x=>x.t!==c.t&&uml(x.t)===g&&near(x,c)))return{alt:true};return{ok:false}}
+    if(g.startsWith(m[1]+" ")&&b.length>=5&&lev(gb,b)===1&&typo())return{ok:true,msg:"Почти без ошибок, проверь одну букву."}}
+  else if(w.length>=5&&lev(g,w)===1&&typo())return{ok:true,msg:"Почти без ошибок, проверь одну букву."};
+  return{ok:false}}
 function runView(){const s=setOf(V.id),to=V.from,title=V.kind==="mistakes"?"Мои ошибки":V.kind==="train"?"Тренировка":GAMES[V.kind].n;
   if(!V.q.length){const bad=Object.keys(V.bad).map(cardBy).filter(Boolean),n=V.total,g=n-bad.length,p=n?Math.round(g/n*100):0;
     const nx=!noRep(V.kind)?V.fin.map(cardBy).filter(Boolean).reduce((a,c)=>{const k=inDays((c.due??day())-day());a[k]=(a[k]||0)+1;return a},{}):{};
@@ -618,8 +621,10 @@ function writeView(){const s=setOf(V.id),n=V.order.length;
   ${a?"":`<form class="answer" data-a-submit="wgo"><input class="inp" id="win" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Ответ" aria-label="Ответ"><button class="btn co">Проверить</button></form><div class="tools"><button data-a="wskip">Показать ответ</button><button data-a="dir">${I.swap}${DB.prefs.dir==="td"?"Нем → рус":"Рус → нем"}</button></div>`}</div>${a?verdict(a,c,"Верно","wnext"):""}`}
 
 // ================= EDITOR / IMPORT =================
+const rowsOf=s=>s.cards.map(c=>({id:c.id,t:c.t,d:c.d,n:raw(c)}));
+// was: каким набор был при открытии, по нему видно, что поменяла другая вкладка
 function openEditor(id){const s=id&&setOf(id);
-  V={v:"edit",id:id||null,title:s?s.title:"",rows:s?s.cards.map(c=>({id:c.id,t:c.t,d:c.d,n:raw(c)})):[1,2,3].map(()=>({id:uid(),t:"",d:"",n:""}))};render()}
+  V={v:"edit",id:id||null,title:s?s.title:"",was:s?rowsOf(s):null,rows:s?rowsOf(s):[1,2,3].map(()=>({id:uid(),t:"",d:"",n:""}))};render()}
 // Импорт: вставил или выбрал файл, проверил, добавил. V.ed: редактор, из которого пришли
 function openImport(ed){V={v:"import",txt:"",sep:"auto",rows:[],to:"new",title:"",skip:true,ed};render();window.scrollTo(0,0)}
 function impCheck(){const key=c=>({t:norm(c.t),d:c.d}),have=(V.ed?V.ed.rows:DB.sets.flatMap(s=>s.cards)).map(key);
@@ -657,17 +662,17 @@ function editView(){
 const wordModal=()=>`<div class="ov" data-a="close"><div class="modal" role="dialog" aria-label="Слово изменилось"><h2>${V.chg.length>1?"Слова изменились":"Слово изменилось"}</h2><ul class="chg" lang="de">${V.chg.slice(0,5).map(([a,b])=>`<li>${esc(a)} → <b>${esc(b)}</b></li>`).join("")}${V.chg.length>5?`<li>и ещё ${V.chg.length-5}</li>`:""}</ul><p class="muted">У ${V.chg.length>1?"этих карточек":"этой карточки"} уже есть прогресс. Если слово новое, его лучше учить с начала.</p>
  <button class="btn co big" data-a="esave" data-m="new">Новое слово, учить с начала</button><button class="btn ghost big" data-a="esave" data-m="fix">Исправил опечатку, прогресс оставить</button></div></div>`;
 // how: что делать с прогрессом слов, которые заменили другими: "new" с начала, "fix" оставить
-function saveEdit(how){const rows=V.rows.filter(r=>r.t.trim()&&r.d.trim()),nn=r=>{const n=(r.n||"").split(/\s*[|\n]\s*/).filter(Boolean).join("\n");return n===(NOTES[r.id]||"")?{}:{n}};if(!rows.length)return toast("Добавь хотя бы одну карточку");
+function saveEdit(how){let rows=V.rows.filter(r=>r.t.trim()&&r.d.trim()),nn=r=>{const n=(r.n||"").split(/\s*[|\n]\s*/).filter(Boolean).join("\n");return n===(NOTES[r.id]||"")?{}:{n}};if(!rows.length)return toast("Добавь хотя бы одну карточку");
   const half=V.rows.findIndex(r=>!r.t.trim()!==!r.d.trim());if(half>=0){app.querySelectorAll(".erow")[half]?.scrollIntoView({block:"center"});return toast(`Строка ${half+1}: заполни слово и перевод или удали её`)}
   const title=V.title.trim()||"Набор без названия";let s=V.id&&setOf(V.id);
-  if(s){const old=Object.fromEntries(s.cards.map(c=>[c.id,c])),chg=rows.filter(r=>old[r.id]&&!isNew(old[r.id])&&norm(old[r.id].t)!==norm(r.t));
+  if(s){rows=L.rebase(V.was,rows,rowsOf(s));const old=Object.fromEntries(s.cards.map(c=>[c.id,c])),chg=rows.filter(r=>old[r.id]&&!isNew(old[r.id])&&norm(old[r.id].t)!==norm(r.t));
     if(chg.length&&!how){V.chg=chg.map(r=>[old[r.id].t,r.t.trim()]);V.modal="word";const y=scrollY;render();return scrollTo(0,y)}
     if(how==="new")for(const r of chg)old[r.id]={st:old[r.id].st,lv:0};
     s.title=title;s.cards=rows.map(r=>({...(old[r.id]||{lv:0,st:false}),n:undefined,id:r.id,t:r.t.trim(),d:r.d.trim(),...nn(r)}))}
   else{s={id:uid(),title,at:Date.now(),cards:rows.map(r=>({id:r.id,t:r.t.trim(),d:r.d.trim(),lv:0,st:false,...nn(r)}))};DB.sets.unshift(s)}
-  const made=!V.id;if(!VIRT[s.id])DB.last=s.id;V.id=s.id;V.modal=0;shareRep();
+  const made=!V.id;if(!VIRT[s.id])DB.last=s.id;V.id=s.id;V.modal=0;V.was=rowsOf(s);V.rows=rowsOf(s);shareRep();
   // не записалось: остаёмся в редакторе со всем введённым
-  if(!save()&&!ls.off){render();scrollTo(0,0);return toast("Не сохранилось")}if(made)T.event("set_create",{words_count:s.cards.length});toast("Сохранено");go("set",{id:s.id})}
+  if(!save()&&!ls.off){render();scrollTo(0,0);return toast("Не сохранилось")}if(made)T.event("set_create",{words_count:s.cards.length});toast(noStore&&!cloud.me?"Сохранено только до закрытия вкладки":"Сохранено");go("set",{id:s.id})}
 
 // ================= SETTINGS =================
 // голос для своих слов: слова сайта уже озвучены, для остальных движок качается по кнопке
@@ -791,9 +796,9 @@ function openUrl(){clearInterval(timer);NEWS=[];const q=new URLSearchParams(loca
   H.mode({dataset:{id,m:v}})}
 // обновление страницы: экран со всем вводом и местом в игре лежит в sessionStorage вкладки
 const SNAP="wortschatz-view";
-const snap=()=>{try{sessionStorage.setItem(SNAP,JSON.stringify({u:here(),V:{...V,modal:0},NEWS,y:scrollY}))}catch(e){}};
+const snap=()=>{try{sessionStorage.setItem(SNAP,JSON.stringify({u:here(),uid:cloud.owner,V:{...V,modal:0},NEWS,y:scrollY}))}catch(e){}};
 function boot(){shown="";try{const s=JSON.parse(sessionStorage.getItem(SNAP));
-    if(s&&s.u===here()&&!(s.V.v==="shared"&&!s.V.p)&&(!s.V.id||setOf(s.V.id))){V=s.V;NEWS=s.NEWS;shown=V.v;T.resume(V);if(!mend())render();if(V.v==="flash"&&!V.end)tickFlash();if(V.v==="match"&&V.tiles&&!V.end)tickMatch();if(V.v==="level")lvNext();scrollTo(0,s.y);return}
+    if(s&&s.u===here()&&(s.uid==null||s.uid===cloud.owner)&&!(s.V.v==="shared"&&!s.V.p)&&(!s.V.id||setOf(s.V.id))){V=s.V;NEWS=s.NEWS;shown=V.v;T.resume(V);if(!mend())render();if(V.v==="flash"&&!V.end)tickFlash();if(V.v==="match"&&V.tiles&&!V.end)tickMatch();if(V.v==="level")lvNext();scrollTo(0,s.y);return}
     T.lost(s?.V.sn)
   }catch(e){}
   openUrl()}
@@ -890,7 +895,8 @@ const H={...RH,...DH,...SH,start:()=>goStart(),lvst:e=>goStart(e.dataset.v),allw
  take:e=>{const y=scrollY;take(e.dataset.id);T.added(e.dataset.id,setOf(e.dataset.id).cards.length);sfx("ok");toast("Набор добавлен");render();scrollTo(0,y)},
  takes:()=>{const p=V.p,id="sh-"+V.s;if(!p||has(id))return;DB.sets.unshift({id,title:p.title,at:Date.now(),cards:p.cards.map(([t,d,n])=>({id:uid(),t,d,lv:0,st:false,...n?{n}:{}}))});shareRep();save();T.event("shared_set_add",{words_count:p.cards.length});sfx("ok");toast("Набор добавлен");go("set",{id})},
  share:async e=>{if(!cloud.me){go("login",{next:V.id});return toast("Войди, чтобы делиться наборами")}const s=setOf(V.id);if(!s.cards.length)return toast("В наборе пока нет слов");e.disabled=true;
-  try{const {id}=await api("share",{method:"POST",body:{set:s.id,title:s.title,cards:s.cards.map(c=>[c.t,c.d,raw(c)])}});T.event("set_share",{words_count:s.cards.length});if(V.id!==s.id)return;V.link=location.origin+"/shared?s="+id;V.modal="share";render()}catch(x){e.disabled=false;toast(x.status===401?"Войди в аккаунт ещё раз":"Не получилось. Проверь интернет")}},
+  // сначала набор попадает в аккаунт, потом ссылка: иначе удаление набора её бы не закрыло
+  try{await sync();if(!["ok","sync"].includes(cloud.state))throw{status:cloud.me?0:401};if(!setOf(s.id))return;const {id}=await api("share",{method:"POST",body:{set:s.id,title:s.title,cards:s.cards.map(c=>[c.t,c.d,raw(c)])}});T.event("set_share",{words_count:s.cards.length});if(V.id!==s.id)return;V.link=location.origin+"/shared?s="+id;V.modal="share";render()}catch(x){e.disabled=false;toast(x.status===401?"Войди в аккаунт ещё раз":"Не получилось. Проверь интернет")}},
  shcopy:()=>{if(navigator.share)return void navigator.share({title:setOf(V.id).title,url:V.link}).catch(()=>{});(navigator.clipboard?.writeText(V.link)??Promise.reject()).then(()=>toast("Ссылка скопирована"),()=>{$("#shl").select();toast("Выдели и скопируй вручную")})},
  shoff:()=>api("share?set="+encodeURIComponent(V.id),{method:"DELETE"}).then(()=>{V.modal=0;render();toast("Ссылка больше не работает")},()=>toast("Не получилось. Проверь интернет")),
  inst:()=>install().then(()=>{if(phone.app)T.event("pwa_install")}),
@@ -898,7 +904,7 @@ const H={...RH,...DH,...SH,start:()=>goStart(),lvst:e=>goStart(e.dataset.v),allw
  logout:async e=>{const sure=e.dataset.sure==="1";e.disabled=true;if(!await logout(sure,forget)){e.disabled=false;e.dataset.sure="1";e.textContent="Не сохранено. Всё равно выйти?"}},
  vget:()=>getVoice(),vdrop:()=>dropVoice(),closeb:()=>{V.modal=0;render()},close:(e,ev)=>{if(ev.target===e){V.modal=0;render()}},
  copy:()=>{const x=JSON.stringify(DB);(navigator.clipboard?.writeText(x)??Promise.reject()).then(()=>toast("Скопировано"),()=>file(x))},
- restore:()=>{const was=DB;try{const s=full(JSON.parse($("#rs").value));if(!s)throw 0;T.flush();const an=DB.an;DB=s;seed();setup();save();T.replaced(an);V={v:"home"};toast("Восстановлено");render()}catch(e){DB=was;toast("Это не похоже на копию")}},
+ restore:()=>{const was=DB;try{const s=full(JSON.parse($("#rs").value));if(!s)throw 0;T.flush();const an=DB.an;DB=s;seed();setup();if(!save()&&!ls.off){DB=was;store();return toast("Не поместилось в браузер, всё осталось как было")}T.replaced(an);V={v:"home"};toast(noStore&&!cloud.me?"Восстановлено только до закрытия вкладки":"Восстановлено");render()}catch(e){DB=was;store();toast("Это не похоже на копию")}},
  resetp:e=>{if(e.dataset.sure!=="1"){e.dataset.sure="1";e.textContent="Нажми ещё раз для сброса";return}DB.sets.forEach(s=>s.cards.forEach(c=>{c.lv=0;delete c.bx;delete c.due;delete c.er}));DB.best={};DB.log={};DB.xp=0;DB.xpd={};DB.aw={};DB.st=null;DB.plan=null;DB.gs={};DB.miss={};setup();save();V.modal=0;toast("Прогресс сброшен");render()}};
 document.addEventListener("click",ev=>{const e=ev.target.closest("[data-a]");if(!e||!app.contains(e))return;const f=H[e.dataset.a];if(f){if(e.tagName==="A"){if(ev.metaKey||ev.ctrlKey||ev.shiftKey)return;ev.preventDefault()}if(e.dataset.a!=="close")ev.stopPropagation();f(e,ev)}});
 // ссылка на перевод открывается сама, здесь только считаем нажатие

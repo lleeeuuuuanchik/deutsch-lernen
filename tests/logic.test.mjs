@@ -27,6 +27,9 @@ test('разные значения учатся отдельно, одинак�
 test('артикль: пропустить можно, перепутать нельзя', () => {
   for (const g of ['der Hund', 'hund', 'Der Hund!', 'den Hund']) assert.ok(L.isRight(g, 'der Hund'), g)
   for (const g of ['die Hund', 'das Hund', 'der Hut', '']) assert.ok(!L.isRight(g, 'der Hund'), g)
+  for (const g of ['das Haus', 'Haus', 'dem Haus', 'ein Haus']) assert.ok(L.isRight(g, 'das Haus'), g)
+  for (const g of ['der Haus', 'den Haus', 'eine Haus']) assert.ok(!L.isRight(g, 'das Haus'), g)
+  assert.ok(L.isRight('eine Katze', 'die Katze')); assert.ok(!L.isRight('ein Katze', 'die Katze')); assert.ok(!L.isRight('den Katze', 'die Katze'))
   assert.ok(L.isRight('пёс', 'собака, пёс')); assert.ok(L.isRight('ich möchte gehen', 'Ich möchte gehen.'))
 })
 test('занятие переживает удаление слов', () => {
@@ -57,4 +60,15 @@ test('в чужой копии остаются только данные: ни 
   assert.ok(!('plan' in D)); assert.deepEqual(D.sets[0].cards[0], { id: 'cimg src=x onerror=alert(1)', t: 'a', d: 'b', lv: 1 })
   const mine = { sets: [{ id: 'sh-a_B-1', title: 'Т', cards: [{ id: 'a1-x', t: '<b>', d: '"', lv: 2, bx: 3, due: 9, er: 0, st: true }] }], best: { my: 12300 }, log: { 5: 1 }, plan: { t: 5, g: ['art'], weak: null, w: 'a1-x', done: { train: 1 } }, prefs: { dir: 'dt', theme: 'auto', goal: 400, shuffle: true }, gs: { art: [1.5, 20] }, miss: { 'w:a1-x': 5 } }
   assert.deepEqual(L.clean(mine), mine)
+})
+test('повторение с негодным уровнем и одинаковые id чинятся при загрузке', () => {
+  for (const bx of [0.5, -1, 7]) { const D = L.clean(db(c('a', 'a', { bx, due: 1.5, er: -2, lv: 1 }))), x = D.sets[0].cards[0]; assert.deepEqual(x, c('a', 'a', { lv: 1 })); L.rep(D, x, true); assert.ok(Number.isInteger(x.due)) }
+  const D = L.clean({ sets: [{ id: 's', title: 'A', cards: [c('a'), c('a', 'b'), c('a-2', 'c')] }, { id: 's', title: 'B', cards: [c('a', 'd')] }] }), ids = D.sets.flatMap(s => s.cards.map(x => x.id))
+  assert.equal(new Set(ids).size, 4); assert.equal(ids[0], 'a'); assert.deepEqual(D.sets.map(s => s.id), ['s', 's-2']); assert.deepEqual(L.clean(D), D)
+})
+test('редактор не затирает то, что сохранила другая вкладка', () => {
+  const r = (id, t = id) => ({ id, t, d: 'd', n: '' }), was = [r('a'), r('b'), r('c'), r('e')]
+  // здесь: a исправлено, b удалено, x добавлено. Там: c исправлено, e удалено, y добавлено
+  assert.deepEqual(L.rebase(was, [r('a', 'A'), r('c'), r('e'), r('x')], [r('a'), r('b'), r('c', 'C'), r('y')]), [r('a', 'A'), r('c', 'C'), r('x'), r('y')])
+  assert.deepEqual(L.rebase(null, [r('a')], [r('b')]), [r('a')])
 })
