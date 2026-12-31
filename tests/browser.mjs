@@ -295,6 +295,11 @@ const T = {
     assert.ok(m.top >= 120 && m.end <= 560 && m.end > 530, JSON.stringify(m)); assert.equal(m.doc, 760)
     await g.evaluate(() => { document.activeElement.blur(); visualViewport.height = 760; visualViewport.offsetTop = 0; visualViewport.dispatchEvent(new Event('resize')) }); await g.waitForFunction(() => !document.body.classList.contains('kb')); return g
   },
+  async 'после выхода из аккаунта тема остаётся, слова нет'() {
+    const g = await open('', base({ theme: 'dark' })); await signup(g, 'theme-1'); await go(g, 'profile'); await g.waitForFunction(() => /Всё сохранено/.test(document.body.innerText))
+    await Promise.all([g.waitForNavigation(), click(g, '[data-a=logout]')]); await ready(g)
+    assert.equal(await g.evaluate(() => document.documentElement.dataset.theme), 'dark'); const d = await db(g); assert.equal(d.prefs.theme, 'dark'); assert.ok(!d.sets.some(s => s.id === 'my')); return g
+  },
   async 'обычные кнопки стоят на месте, не поверх экрана'() {
     const g = await open('profile', base()); await g.setViewport({ width: 390, height: 760, isMobile: true, hasTouch: true })
     for (const p of ['profile', 'import', 'sets', 'games', '']) { await go(g, p); assert.deepEqual(await g.$$eval('.btn', l => l.filter(e => getComputedStyle(e).position === 'fixed').map(e => e.innerText)), [], p) }

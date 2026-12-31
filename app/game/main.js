@@ -1003,7 +1003,8 @@ const host={db:()=>DB,view:()=>V,store,day,streak,learned,progress:passed,plan:(
 setup();store();T.init(host);boot();startPhone(()=>document.querySelectorAll(".rbox").forEach(x=>{x.outerHTML=phoneBox()}),want);
 // облако: что отдать, куда положить и когда можно перерисовать экран
 start({get:()=>DB,idle:calm,
-  set:d=>{T.flush();const an=DB.an;DB=d&&full(d)||fresh();seed();setup();store();T.replaced(an);if(calm()){const y=scrollY,m=V.modal;if(V.id&&!setOf(V.id))V={v:"sets",modal:m};render();scrollTo(0,y)}},
+  // после выхода слов нет, а выбранная тема остаётся: иначе тёмный экран вдруг станет белым
+  set:d=>{T.flush();const an=DB.an,th=DB.prefs.theme;DB=d&&full(d)||fresh();if(!d&&th)DB.prefs.theme=th;seed();setup();store();T.replaced(an);if(calm()){const y=scrollY,m=V.modal;if(V.id&&!setOf(V.id))V={v:"sets",modal:m};render();scrollTo(0,y)}},
   changed:full=>{if(full&&calm()){const y=scrollY;render();scrollTo(0,y)}else document.querySelectorAll(".accs").forEach(x=>{x.outerHTML=accState()})}});
 
 // другая вкладка сохранила прогресс: берём его, чтобы не затереть старым

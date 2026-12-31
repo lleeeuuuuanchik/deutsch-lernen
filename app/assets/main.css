@@ -26,7 +26,7 @@ button:disabled{opacity:.4;cursor:default}button:not(:disabled):active{transform
 svg{stroke-width:1.75;flex:none}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .g-der{color:var(--der)}.g-die{color:var(--die)}.g-das{color:var(--das)}
-.muted{color:var(--soft)}.small{font-size:14px}.danger{color:var(--bad)!important}
+.muted{color:var(--soft)}.small{font-size:14px}.danger{color:var(--bad)!important}.btn.danger{color:light-dark(#b82c47,#ff8a9d)!important}
 .wrap{max-width:792px;margin:0 auto;padding:0 var(--pad) 48px}
 .card,.res,.qbox:not(.run),.why{background:var(--sf);border-radius:24px;padding:20px}
 
@@ -200,6 +200,8 @@ textarea{width:100%;border:0;border-radius:16px;background:var(--bg);padding:16p
 .toast{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);z-index:20;max-width:calc(100vw - 32px);background:light-dark(#02212bcc,#eef6f9d9);color:var(--bg);border-radius:16px;padding:12px 20px;font-weight:500;box-shadow:0 8px 32px #02212b33}
 
 @media(max-width:1023px){.opt kbd{display:none}}
+/* в открытом окне кнопки снизу, поэтому сообщение сверху */
+body:has(.ov) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 #iadd:disabled{opacity:1;background:var(--sf2);color:var(--soft)}
 @media(max-width:639px){.top .imp span{display:none}.boxes{padding:16px 8px;font-size:11px;gap:2px}.ifoot{display:contents}.ifoot #iadd{position:sticky;bottom:max(12px,env(safe-area-inset-bottom));z-index:5}.sec:has(.btn) h2{width:100%}.sec .btn{flex:1}}
 @media(max-width:1023px) and (max-height:700px){.run .qhead{min-height:132px;padding:48px 16px 16px}.top,.sbar{min-height:60px}.arts .opt{min-height:88px}.opt{min-height:48px}.pbar{margin-bottom:12px}.panel{padding:12px;gap:8px}.tile{min-height:72px}.slots{min-height:64px}.slots button,.tl button{min-height:44px;min-width:44px}.run.ans .qhead{min-height:112px;padding-top:40px}.run.ans .arts .opt{min-height:56px}}
