@@ -23,8 +23,25 @@ const GEN=["Падеж","<span class='g-der'>der</span>","<span class='g-die'>di
 const C=["Nom.","Akk.","Dat.","Gen."],cases=(...cols)=>C.map((c,i)=>[c,...cols[i].split(" ")]);
 
 export const GRAMMAR={
+kasus:{name:"Падежи",sub:"вопросы, окончания, таблица",
+ title:"Падежи в немецком языке: таблица с вопросами и окончаниями | Umlautik",h1:"Падежи в немецком языке",
+ desc:"Четыре падежа немецкого языка в таблице: вопросы wer, wen, wem, wessen, артикли и окончания. Как выбрать падеж по глаголу и предлогу, примеры и упражнения.",
+ html:()=>`${text("В немецком четыре падежа: <b>Nominativ, Akkusativ, Dativ, Genitiv</b>. Падеж показывает роль слова: кто действует, на кого направлено действие, кому и чей.")}
+ ${part("Вопросы падежей")}${tab(["Падеж","Про людей","Про вещи","По-русски"],["Nom.","wer?","was?","кто? что?"],["Akk.","wen?","was?, wohin?","кого? что? куда?"],["Dat.","wem?","wo?, wann?","кому? где? когда?"],["Gen.","wessen?","wessen?","чей?"])}
+ ${text("Вопросы wo, wohin и wann помогают с предлогами вроде "+rule("wechsel","in, an и auf")+". После остальных предлогов падеж всегда один и тот же.")}
+ ${part("Артикли и окончания")}${tab(GEN,["Nom.","der Mann","die Frau","das Kind","die Kinder"],["Akk.","*den* Mann","die Frau","das Kind","die Kinder"],["Dat.","*dem* Mann","*der* Frau","*dem* Kind","*den* Kinder*n*"],["Gen.","*des* Mann*es*","*der* Frau","*des* Kind*es*","*der* Kinder"])}
+ ${text("Само слово получает окончание только в двух местах: <b>-s</b> или <b>-es</b> в Genitiv у слов с der и das и <b>-n</b> в Dativ множественного числа. Таблица для ein и kein есть в "+rule("artikel","склонении артиклей")+", для ich и du в "+rule("personal","личных местоимениях")+".")}
+ ${part("Одно предложение, все падежи")}${tab(["Слово","Падеж","Почему"],["Der Vater","Nominativ","кто даёт?"],["gibt","","глагол"],["dem Sohn","Dativ","кому даёт?"],["den Schlüssel","Akkusativ","что даёт?"],["des Autos","Genitiv","ключ от чего?"])}
+ ${lines(["*Der* Vater gibt *dem* Sohn *den* Schlüssel *des* Autos.","Отец даёт сыну ключ от машины."])}
+ ${part("Как выбрать падеж","Сначала смотри на предлог, потом на глагол")}<div class="rgs">
+ ${tile("pl","Nominativ","Тот, кто действует. И после <b>sein, werden, heißen</b>.",lines(["*Der* Kaffee ist heiß.","Кофе горячий."],["Er ist *ein* guter Arzt.","Он хороший врач."]))}
+ ${tile("der","Akkusativ","После большинства глаголов и предлогов <b>für, durch, gegen, ohne, um</b>.",lines(["Ich brauche *einen* Arzt.","Мне нужен врач."],["Das ist für *den* Lehrer.","Это для учителя."]))}
+ ${tile("das","Dativ","После <b>helfen, danken, gefallen, gehören</b> и предлогов <b>aus, bei, mit, nach, seit, von, zu</b>.",lines(["Ich danke *dem* Arzt.","Я благодарю врача."],["Sie kommt mit *dem* Zug.","Она приедет на поезде."]))}
+ ${tile("die","Genitiv","Чей. И после <b>wegen, während, trotz</b>.",lines(["Das ist die Tür *des* Hauses.","Это дверь дома."],["Wegen *des* Regens bleiben wir zu Hause.","Из-за дождя мы остаёмся дома."]))}</div>
+ ${part("Где чаще всего ошибаются")}${text(list("Русский падеж не всегда совпадает с немецким. «Помогать кому» и <b>helfen + Dativ</b> совпали, а «звонить кому» по-немецки <b>anrufen + Akkusativ</b>: Ich rufe <b>den</b> Arzt an.","После <b>es gibt</b> всегда Akkusativ: Es gibt hier <b>einen</b> Park.","«У меня есть» это <b>ich habe</b> + Akkusativ: Ich habe <b>einen</b> Bruder."))}
+ <p class="tlinks">${rule("akkusativ","Подробно про Akkusativ")}${rule("dativ","Предлоги с Dativ")}${rule("wechsel","Где или куда: Dativ или Akkusativ")}</p>`},
 artikel:{name:"Склонение артиклей",sub:"der, den, dem, des",
- title:"Склонение артиклей в немецком: der, die, das, ein | Umlautik",h1:"Склонение артиклей в немецком",
+ title:"Артикли в немецком: таблица по падежам и родам | Umlautik",h1:"Склонение артиклей в немецком",
  desc:"Таблицы склонения der, die, das, ein, eine и kein по падежам: Nominativ, Akkusativ, Dativ, Genitiv. На какой вопрос отвечает падеж, примеры с озвучкой.",
  html:()=>`${text("В русском по падежам меняется конец слова: собака, собаку, собаке. В немецком само слово почти не меняется, а меняется артикль: <b>der Hund, den Hund, dem Hund</b>.","Выделено то, что отличается от Nominativ.")}
  ${part("Определённый артикль: der, die, das")}${tab(GEN,...cases("der die das die","*den* die das die","*dem* *der* *dem* *den*+n","*des*+s *der* *des*+s *der*"))}
@@ -35,7 +52,7 @@ artikel:{name:"Склонение артиклей",sub:"der, den, dem, des",
  ${tile("der","Akkusativ","Кого? Что? Куда? Меняется только <b>der</b>.",lines(["Ich sehe *den* Hund.","Я вижу собаку."],["Ich kaufe *einen* Tisch.","Я покупаю стол."]))}
  ${tile("das","Dativ","Кому? Где? И после предлогов вроде mit и bei.",lines(["Ich helfe *dem* Kind.","Я помогаю ребёнку."],["Ich spreche mit *der* Frau.","Я говорю с женщиной."]))}
  ${tile("die","Genitiv","Чей? В разговоре его часто заменяет von + Dativ.",lines(["Das Auto *des* Lehrers ist neu.","Машина учителя новая."],["Die Tasche *der* Frau ist rot.","Сумка женщины красная."]))}</div>
- ${part("Что запомнить")}${text(list("В Akkusativ меняется только мужской род: <b>der → den</b>, ein → einen. Остальное как в Nominativ.","В Dativ у <b>der</b> и <b>das</b> одинаково: dem, einem.","В Dativ множественного числа слово получает ещё <b>-n</b>: mit den Kindern. Не нужно, если оно уже кончается на -n или -s.","В Genitiv слова с der и das получают <b>-s</b> или <b>-es</b>: des Lehrers, des Mannes.","Несколько слов мужского рода меняются сами: der Kollege, <b>den Kollegen</b>; der Herr, <b>den Herrn</b>.","Как der, die, das меняются <b>dieser, jeder, welcher</b>. Как ein меняются kein и "+rule("possessiv","mein, dein, sein")+"."))}`},
+ ${part("Что запомнить")}${text(list("В Akkusativ меняется только мужской род: <b>der → den</b>, ein → einen. Остальное как в Nominativ.","В Dativ у <b>der</b> и <b>das</b> одинаково: dem, einem.","В Dativ множественного числа слово получает ещё <b>-n</b>: mit den Kindern. Не нужно, если оно уже кончается на -n или -s.","В Genitiv слова с der и das получают <b>-s</b> или <b>-es</b>: des Lehrers, des Mannes.","Несколько слов мужского рода меняются сами: der Kollege, <b>den Kollegen</b>; der Herr, <b>den Herrn</b>.","Как der, die, das меняются <b>dieser, jeder, welcher</b>. Как ein меняются kein и "+rule("possessiv","mein, dein, sein")+"."))}<p class="tlinks">${rule("kasus","Как выбрать падеж")}${rule("der-die-das","Как определить род")}</p>`},
 personal:{name:"Личные местоимения",sub:"ich, mich, mir",
  title:"Личные местоимения в немецком: склонение, таблица | Umlautik",h1:"Личные местоимения в немецком",
  desc:"Таблица склонения личных местоимений: ich, mich, mir, du, dich, dir, er, ihn, ihm. Перевод на русский, когда нужен Akkusativ и Dativ, примеры с озвучкой.",
@@ -108,4 +125,39 @@ negation:{name:"Отрицание",sub:"nicht, kein, nein, doch",
  ${part("Nein и doch")}${text("<b>Nein</b> это «нет» в ответ: Kommst du? Nein. А если спросили с отрицанием и ты не согласен, отвечай <b>doch</b>: Hast du keinen Hunger? <b>Doch!</b> Ты не голоден? Голоден!")}
  ${part("Другие отрицательные слова")}${tab(["Было","Стало","Перевод"],["etwas","nichts","ничего"],["jemand","niemand","никто"],["immer","nie","никогда"],["überall","nirgends","нигде"],["schon","noch nicht","ещё не"],["noch","nicht mehr","больше не"])}
  ${lines(["Ich bin *noch nicht* fertig.","Я ещё не готов."],["Er wohnt *nicht mehr* hier.","Он здесь больше не живёт."],["Ich trinke *weder* Tee *noch* Kaffee.","Я не пью ни чай, ни кофе."])}
- ${part("Где чаще всего ошибаются")}${text(list("Отрицание в предложении одно. Я ничего не знаю: <b>Ich weiß nichts</b>, без nicht. Никто не пришёл: <b>Niemand ist gekommen</b>.","«У меня нет» это <b>ich habe kein</b>, а не «ich habe nicht»: Ich habe kein Geld.","«Нет» и «не» разные слова: <b>Nein, ich komme nicht.</b>"))}${pack("a1-nein","Выучить слова отрицания карточками")}`}};
+ ${part("Где чаще всего ошибаются")}${text(list("Отрицание в предложении одно. Я ничего не знаю: <b>Ich weiß nichts</b>, без nicht. Никто не пришёл: <b>Niemand ist gekommen</b>.","«У меня нет» это <b>ich habe kein</b>, а не «ich habe nicht»: Ich habe kein Geld.","«Нет» и «не» разные слова: <b>Nein, ich komme nicht.</b>"))}${pack("a1-nein","Выучить слова отрицания карточками")}`},
+akkusativ:{name:"Akkusativ",sub:"den, einen и предлоги",
+ title:"Аккузатив в немецком языке: артикли, предлоги, примеры | Umlautik",h1:"Akkusativ: винительный падеж в немецком",
+ desc:"Аккузатив в немецком: на какие вопросы отвечает, как меняются артикли, предлоги für, durch, gegen, ohne, um, отличие от Dativ. Таблица, озвучка и упражнения.",
+ html:()=>`${text("Akkusativ отвечает на вопросы <b>wen?</b> (кого?) и <b>was?</b> (что?). В нём стоит то, на что направлено действие: Ich sehe <b>den Hund</b>.","Хорошая новость: меняется только мужской род. Женский, средний и множественное число выглядят как в Nominativ.")}
+ ${part("Таблица артиклей")}${tab(GEN,["Nom.","der","die","das","die"],["Akk.","*den*","die","das","die"],["Nom.","ein","eine","ein","–"],["Akk.","*einen*","eine","ein","–"],["Nom.","kein","keine","kein","keine"],["Akk.","*keinen*","keine","kein","keine"])}
+ ${part("Местоимения")}${tab(["Nominativ","Akkusativ","Перевод"],["ich","mich","меня"],["du","dich","тебя"],["er","ihn","его"],["sie","sie","её, их"],["es","es","его"],["wir","uns","нас"],["ihr","euch","вас"],["Sie","Sie","Вас"])}
+ ${part("Когда нужен Akkusativ")}<div class="rgs">
+ ${tile("der","haben, brauchen, es gibt","После них всегда Akkusativ, даже если по-русски «у меня есть» или «мне нужен».",lines(["Ich habe *einen* Bruder.","У меня есть брат."],["Es gibt hier *einen* Park.","Здесь есть парк."]))}
+ ${tile("das","sehen, kaufen, essen, lesen","Большинство глаголов, у которых можно спросить «кого?» или «что?».",lines(["Sie kauft *einen* Mantel.","Она покупает пальто."],["Wir essen *den* Kuchen.","Мы едим пирог."]))}
+ ${tile("die","anrufen, fragen","По-русски «звонить кому», а по-немецки Akkusativ.",lines(["Ich rufe *den* Chef an.","Я звоню начальнику."],["Frag *den* Lehrer!","Спроси учителя!"]))}
+ ${tile("pl","jeden Tag, letzten Monat","Время без предлога тоже стоит в Akkusativ.",lines(["Ich lerne *jeden* Tag.","Я учусь каждый день."],["*Letzten* Monat war ich in Wien.","В прошлом месяце я был в Вене."]))}</div>
+ ${part("Предлоги с Akkusativ","После этих пяти всегда Akkusativ")}<div class="rgs">
+ ${tile("der","für","Для, за.",lines(["Das Geschenk ist für *den* Vater.","Подарок для папы."]))}
+ ${tile("die","ohne","Без.",lines(["Ohne *den* Schlüssel komme ich nicht rein.","Без ключа я не войду."]))}
+ ${tile("das","durch","Через, сквозь, по.",lines(["Wir gehen durch *den* Park.","Мы идём через парк."]))}
+ ${tile("pl","gegen","Против, обо что-то. Со временем «около».",lines(["Das Auto fährt gegen *einen* Baum.","Машина врезается в дерево."]))}
+ ${tile("der","um","Вокруг. Со временем «в»: um acht Uhr.",lines(["Wir sitzen um *den* Tisch.","Мы сидим вокруг стола."]))}</div>
+ ${text("Ещё так работает <b>bis</b>, но артикль после него почти не встречается: bis Montag, bis Berlin. В разговоре предлоги сливаются с das: <b>fürs, durchs, ums</b>.")}
+ ${part("Akkusativ или Dativ")}${tab(["","Akkusativ","Dativ"],["вопрос","wen? was? wohin?","wem? wo?"],["артикли","den, die, das, die","dem, der, dem, den"],["предлоги","für, durch, gegen, ohne, um","aus, bei, mit, nach, seit, von, zu"],["глаголы","sehen, haben, kaufen, fragen","helfen, danken, gefallen, gehören"])}
+ ${text("Если в предложении есть и «кому», и «что», человек стоит в Dativ, а вещь в Akkusativ: Ich gebe <b>dem Kind den Ball</b>. После in, an, auf и ещё шести предлогов бывает и то и другое, об этом "+rule("wechsel","отдельное правило")+".")}
+ ${part("Где чаще всего ошибаются")}${text(list("После <b>sein</b> Akkusativ не ставят: Das ist <b>ein</b> Hund, а не «einen Hund».","Живое и неживое меняется одинаково. По-русски «вижу стол», но «вижу брата», по-немецки <b>den Tisch</b> и <b>den Bruder</b>.","Несколько слов мужского рода получают ещё <b>-n</b> или <b>-en</b>: den Kollege<b>n</b>, den Student<b>en</b>, den Herr<b>n</b>."))}`},
+wechsel:{name:"Где или куда",sub:"in, an, auf: Dativ или Akkusativ",
+ title:"Предлоги с Dativ и Akkusativ в немецком: wo или wohin | Umlautik",h1:"Предлоги с Dativ и Akkusativ: wo или wohin",
+ desc:"Девять предлогов с Dativ и Akkusativ: in, an, auf, über, unter, vor, hinter, neben, zwischen. Wo или wohin, таблица, stehen и stellen, примеры и упражнения.",
+ html:()=>`${text("После девяти предлогов падеж зависит от смысла. <b>Wo?</b> Где? Предмет на месте, ставим <b>Dativ</b>. <b>Wohin?</b> Куда? Предмет попадает на новое место, ставим <b>Akkusativ</b>.")}
+ ${part("Сравни")}<div class="rgs">
+ ${tile("das","Wo? Dativ","Где уже находится.",lines(["Das Buch liegt auf *dem* Tisch.","Книга лежит на столе."],["Ich bin in *der* Küche.","Я на кухне."],["Das Bild hängt an *der* Wand.","Картина висит на стене."]))}
+ ${tile("der","Wohin? Akkusativ","Куда перемещается.",lines(["Ich lege das Buch auf *den* Tisch.","Я кладу книгу на стол."],["Ich gehe in *die* Küche.","Я иду на кухню."],["Ich hänge das Bild an *die* Wand.","Я вешаю картину на стену."]))}</div>
+ ${part("Как меняется артикль")}${tab(GEN,["Wo?","*dem*","*der*","*dem*","*den*+n"],["Wohin?","*den*","die","das","die"])}
+ ${part("Девять предлогов")}${tab(["Предлог","Перевод","Wo? Dativ","Wohin? Akkusativ"],["in","в","im Schrank","in den Schrank"],["an","у, на (стене)","an der Wand","an die Wand"],["auf","на","auf dem Tisch","auf den Tisch"],["über","над, через","über dem Sofa","über das Sofa"],["unter","под","unter dem Bett","unter das Bett"],["vor","перед","vor der Tür","vor die Tür"],["hinter","за","hinter dem Haus","hinter das Haus"],["neben","рядом с","neben der Lampe","neben die Lampe"],["zwischen","между","zwischen den Stühlen","zwischen die Stühle"])}
+ ${text("Короткие формы: in + dem = <b>im</b>, in + das = <b>ins</b>, an + dem = <b>am</b>, an + das = <b>ans</b>.")}
+ ${part("Глаголы-пары","Одни говорят, где вещь, другие, куда её положили")}${tab(["Wo?","Wohin?","Перевод"],["liegen","legen","лежать, класть"],["stehen","stellen","стоять, ставить"],["sitzen","setzen","сидеть, сажать"],["hängen","hängen","висеть, вешать"])}
+ ${lines(["Die Flasche steht auf *dem* Tisch.","Бутылка стоит на столе."],["Ich stelle die Flasche auf *den* Tisch.","Я ставлю бутылку на стол."],["Die Katze sitzt unter *dem* Stuhl.","Кошка сидит под стулом."])}
+ ${part("Где чаще всего ошибаются")}${text(list("Движение само по себе ещё не Akkusativ. Важно, меняется ли место: Ich laufe <b>im Park</b> (бегаю по парку, где?), но Ich laufe <b>in den Park</b> (бегу в парк, куда?).","Про время in, an и vor требуют Dativ: <b>im Sommer, am Montag, vor einem Jahr</b>.","В страну с артиклем едут с <b>in</b> + Akkusativ: in die Schweiz, in die Türkei. Без артикля берут <b>nach</b>: nach Deutschland.","В устойчивых сочетаниях с глаголом вопрос «куда» не помогает: warten <b>auf den</b> Bus. Их список в "+rule("rektion","управлении глаголов")+"."))}
+ <p class="tlinks">${rule("dativ","Предлоги, где всегда Dativ")}${rule("akkusativ","Предлоги, где всегда Akkusativ")}</p>`}};

@@ -3,6 +3,57 @@
 import {CATALOG} from "./catalog.js";
 import {umlaut} from "./import.js";
 const TEXT={
+kasus:`
+[Der/Den/Dem] Kaffee ist heiß.|Кофе горячий.|Что горячее? Это Nominativ: der.
+Ich brauche [einen/ein/einem] Arzt.|Мне нужен врач.|После brauchen стоит Akkusativ: ein → einen.
+Ich danke [dem/den/der] Arzt.|Я благодарю врача.|После danken всегда Dativ: der → dem.
+Das ist die Tür [des/dem/das] Hauses.|Это дверь дома.|Дверь чего? Это Genitiv: das → des, а слово получает -es.
+[Wem/Wen/Wer] gehört das Auto?|Кому принадлежит машина?|Кому? Это Dativ: wem.
+[Wen/Wem/Wer] hast du gesehen?|Кого ты видел?|Кого? Это Akkusativ: wen.
+[Wer/Wen/Wem] hat angerufen?|Кто звонил?|Кто? Это Nominativ: wer.
+[Wessen/Wem/Wen] Tasche ist das?|Чья это сумка?|Чья? Это Genitiv: wessen.
+Wegen [des/dem/den] Regens bleiben wir zu Hause.|Из-за дождя мы остаёмся дома.|После wegen стоит Genitiv, это видно по -s в Regens: der → des.
+Der Film gefällt [den/die/der] Kindern.|Фильм нравится детям.|После gefallen стоит Dativ. Во множественном числе die → den.
+Er ist [ein/einen/einem] guter Arzt.|Он хороший врач.|После sein стоит Nominativ: ein.
+Ich rufe [den/dem/der] Arzt an.|Я звоню врачу.|После anrufen стоит Akkusativ, хотя по-русски «кому»: der → den.
+Ich zeige [der/die/das] Frau den Weg.|Я показываю женщине дорогу.|Показываю кому? Это Dativ: die → der.
+Der Vater gibt dem Sohn [den/der/dem] Schlüssel.|Отец даёт сыну ключ.|Даёт что? Это Akkusativ: der → den.
+Das Fahrrad gehört [dem/das/den] Mädchen.|Велосипед принадлежит девочке.|После gehören всегда Dativ: das → dem.
+Das Ende [der/die/den] Geschichte ist traurig.|Конец истории грустный.|Конец чего? Это Genitiv: die → der.`,
+akkusativ:`
+Ich habe [einen/ein/einem] Bruder.|У меня есть брат.|После haben стоит Akkusativ: ein → einen.
+Es gibt hier [einen/ein/einem] Park.|Здесь есть парк.|После es gibt всегда Akkusativ: ein → einen.
+Wir essen [den/der/dem] Kuchen.|Мы едим пирог.|Едим что? Это Akkusativ: der → den.
+Sie kauft [einen/ein/einem] Mantel.|Она покупает пальто.|Покупает что? Mantel мужского рода: ein → einen.
+Ich rufe [den/dem/der] Chef an.|Я звоню начальнику.|После anrufen стоит Akkusativ: der → den.
+Frag [den/dem/der] Lehrer!|Спроси учителя!|После fragen стоит Akkusativ: der → den.
+Ich lerne [jeden/jeder/jedem] Tag.|Я учусь каждый день.|Время без предлога стоит в Akkusativ: jeder → jeden.
+Das Geschenk ist für [den/dem/der] Vater.|Подарок для папы.|После für всегда Akkusativ: der → den.
+Wir gehen durch [den/dem/der] Park.|Мы идём через парк.|После durch всегда Akkusativ: der → den.
+Wir sitzen um [den/dem/der] Tisch.|Мы сидим вокруг стола.|После um всегда Akkusativ: der → den.
+Das Auto fährt gegen [einen/einem/ein] Baum.|Машина врезается в дерево.|После gegen всегда Akkusativ: ein → einen.
+Ohne [dich/dir/du] gehe ich nicht.|Без тебя я не пойду.|После ohne всегда Akkusativ: du → dich.
+Ich habe [keinen/kein/keinem] Hunger.|Я не голоден.|После haben стоит Akkusativ, а Hunger мужского рода: kein → keinen.
+Er liest [eine/einer/einen] Zeitung.|Он читает газету.|Akkusativ, но у женского рода в нём ничего не меняется.
+Das ist [ein/einen/einem] Hund.|Это собака.|После sein стоит Nominativ, а не Akkusativ: ein.
+Ich gebe dem Kind [den/der/dem] Ball.|Я даю ребёнку мяч.|Даю что? Это Akkusativ: der → den.`,
+wechsel:`
+Das Buch liegt auf [dem/den/der] Tisch.|Книга лежит на столе.|Лежит где? Это Dativ: der → dem.
+Ich lege das Buch auf [den/dem/der] Tisch.|Я кладу книгу на стол.|Кладу куда? Это Akkusativ: der → den.
+Ich bin in [der/die/das] Küche.|Я на кухне.|Где? Это Dativ: die → der.
+Ich gehe in [die/der/dem] Küche.|Я иду на кухню.|Куда? Это Akkusativ: die не меняется.
+Das Bild hängt an [der/die/das] Wand.|Картина висит на стене.|Висит где? Это Dativ: die → der.
+Ich hänge das Bild an [die/der/dem] Wand.|Я вешаю картину на стену.|Вешаю куда? Это Akkusativ: die не меняется.
+Die Katze sitzt unter [dem/den/der] Stuhl.|Кошка сидит под стулом.|Сидит где? Это Dativ: der → dem.
+Ich stelle die Flasche auf [den/dem/der] Tisch.|Я ставлю бутылку на стол.|Ставлю куда? Это Akkusativ: der → den.
+Wir gehen heute [ins/im/am] Kino.|Мы идём сегодня в кино.|Идём куда? in + das = ins.
+Wir sind heute [im/ins/ans] Kino.|Мы сегодня в кино.|Мы где? in + dem = im.
+Die Flasche [steht/stellt/legt] auf dem Tisch.|Бутылка стоит на столе.|Где? Вещь уже на месте: stehen. А stellen значит «ставить».
+Er [legt/liegt/sitzt] das Handy neben die Lampe.|Он кладёт телефон рядом с лампой.|Куда? Кладёт: legen. А liegen значит «лежать».
+Das Auto steht vor [dem/das/den] Haus.|Машина стоит перед домом.|Стоит где? Это Dativ: das → dem.
+Im Sommer fahren wir in [die/der/dem] Schweiz.|Летом мы едем в Швейцарию.|Едем куда? Это Akkusativ: die не меняется.
+Die Lampe hängt über [dem/den/das] Sofa.|Лампа висит над диваном.|Висит где? Это Dativ: das → dem.
+Ich stelle das Fahrrad hinter [das/dem/der] Haus.|Я ставлю велосипед за дом.|Ставлю куда? Это Akkusativ: das не меняется.`,
 artikel:`
 Ich sehe [den/der/dem] Hund.|Я вижу собаку.|Вижу кого? Это Akkusativ: der → den.
 [Der/Den/Dem] Hund schläft.|Собака спит.|Кто спит? Это Nominativ: der.
