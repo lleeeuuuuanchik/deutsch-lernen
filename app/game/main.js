@@ -7,6 +7,7 @@ import * as L from "../../shared/logic.js";
 import {parseWords,umlaut,SEPS} from "./import.js";
 import {speak,voice,canSay,hasClip,getVoice,dropVoice,onVoice,VOICE_MB,clipUrl} from "./voice.js";
 import {cloud,start,touch,login,logout,changePass,resetPass,confirmMail,setMail,dropAccount,sync,api} from "./cloud.js";
+import {pieces} from "./syllables.js";
 import {ENDS,pluralOpts as PO,makeDrill,check,tiles,SIZE,keyOf,taskOf} from "./drills.js";
 import {drillCard} from "./grammar.js";
 import {phone,startPhone,keep,install,remindAt,forget} from "./phone.js";
@@ -120,12 +121,10 @@ const bareOf=c=>{const m=c.t.match(ART);return m?m[2]:c.t};
 const isNoun=c=>ART.test(c.t)&&!/Только множественное/.test(NOTES[c.id]||"");
 const isPhrase=c=>c.t.trim().split(/\s+/).length>=4&&/[.?!]$/.test(c.t);
 const canLetters=c=>{const b=bareOf(c);return !/\s/.test(b)&&b.length>1&&b.length<=20};
-// длинное слово собирают из слогов, а не из букв: ent·schul·di·gung
-const VO="[aeiouäöüy]",CO="(?:sch|ch|ck|ph|th|qu|(?!s?ch)[^aeiouäöüy])",ON="(?:sch[lmnrw]|st|sp|[bdfgkpt][lr]|"+CO+")",SYL=new RegExp(CO+"*"+VO+"+(?:(?="+ON+VO+")|"+CO+"+$|"+CO+"+?(?="+ON+VO+"))?","g");
-const pieces=w=>{if(w.length<7)return[...w];let p=w.match(SYL)||[];
-  // слогов мало: отделяем начало слога, schw·es·t·er, а в односложных ещё и гласную, schn·e·ll
-  if(p.length<3)p=p.flatMap(x=>x.match(p.length>1?/^[^aeiouäöüy]+|[aeiouäöüy].*/g:/[aeiouäöüy]+|[^aeiouäöüy]+/g));
-  return p.length>2&&p.join("")===w?p:w.match(/..?/g)};
+// в слове из двух слогов переставлять нечего: добавляем два чужих, похожих на начало и на конец
+let twoSyl;
+function strangers(src){if(src.length!==2)return[];twoSyl??=CATALOG.flatMap(p=>p.cards).map(c=>pieces(c[1].replace(ART,"$2").toLowerCase())).filter(p=>p.length===2&&p.every(x=>/^[a-zäöüß]{2,}$/.test(x)));
+  const out=[];for(const n of [0,1])out.push(shuffle(twoSyl).map(p=>p[n]).find(x=>!src.includes(x)&&!out.includes(x)));return out}
 const parts=c=>c.d.split(/[,;/]/).map(norm).filter(Boolean);
 const near=(a,b)=>{const p=parts(b);return parts(a).some(x=>p.includes(x))};
 // примеры из пояснений, где слово стоит в той же форме, что на карточке
@@ -176,7 +175,7 @@ function prep(){while(V.q.length&&!cardBy(V.q[0].id)){V.q.shift();V.total--}
       if(prepOf(c))o=o.concat(shuffle(allCards())).filter(x=>prepOf(x)&&prepOf(x)!==prepOf(c));o=o.filter((x,i,a)=>a.findIndex(y=>gapOf(y)===gapOf(x))===i).slice(0,3)}
     V.opts=shuffle([c,...o]).map(x=>x.id)}
   if(e.t==="plural")V.opts=pluralOpts(c);
-  if(e.t==="build"){const l=pieces(bareOf(c).toLowerCase());let m=shuffle(l);if(m.join("")===l.join(""))m=m.reverse();V.src=l;V.tl=m;V.use=[];V.buf="";V.art=null}
+  if(e.t==="build"){const l=pieces(bareOf(c).toLowerCase());let m=shuffle([...l,...strangers(l)]);if(m.join("")===l.join(""))m=m.reverse();V.src=l;V.tl=m;V.use=[];V.buf="";V.art=null}
   if(e.t==="phrase"){V.src=c.t.trim().replace(/[.?!]$/,"").split(/\s+/);V.tl=shuffle(V.src);V.use=[]}}
 // без спроса слово звучит, только если звук включён
 const auto=t=>{if(!DB.prefs.mute)speak(t,false)};
@@ -212,11 +211,13 @@ function checkType(v,c){const g=uml(v),w=uml(c.t);if(g===w)return{ok:true};
 // ===== Сборка слова или фразы из плиток: общая для игр и упражнений =====
 // cells: пустые места по числу частей. После ответа видно, какая часть не на своём месте
 function slotsHtml(ph,empty,want,cells){const a=V.ans,out=V.use.map(i=>V.tl[i]);if(a&&!out.length)return"";
-  return`<div class="slots ${ph?"ph":""} ${cells?"cells "+single():""}" ${a?"":'aria-live="polite"'} lang="de">${out.map((x,i)=>{const ok=a?.ok||x===want[i];return`<button data-a="bback" data-i="${i}" ${a?`class="${ok?"ok":"no"}" aria-label="${esc(x)}: ${ok?"верно":"не на месте"}" disabled`:""}>${esc(x)}</button>`}).join("")}${a?"":cells?V.tl.slice(out.length).map((_,i)=>`<i class="cell ${i?"":"now"}"></i>`).join(""):""}${!a&&!out.length&&!cells?`<span class="muted" lang="ru">${empty}</span>`:""}</div>`}
+  return`<div class="slots ${ph?"ph":""} ${cells?"cells "+single():""}" ${a?"":'aria-live="polite"'} lang="de">${out.map((x,i)=>{const ok=a?.ok||x===want[i];return`<button data-a="bback" data-i="${i}" ${a?`class="${ok?"ok":"no"}" aria-label="${esc(x)}: ${ok?"верно":"не на месте"}" disabled`:""}>${esc(x)}</button>`}).join("")}${a?"":cells?Array.from({length:need()-out.length},(_,i)=>`<i class="cell ${i?"":"now"}"></i>`).join(""):""}${!a&&!out.length&&!cells?`<span class="muted" lang="ru">${empty}</span>`:""}</div>`}
 // собрано всё: вместо плиток кнопка проверки, до неё части можно снять и поставить заново
 // короткое слово из отдельных букв держим в одной строке и на узком экране
 const single=()=>V.tl.length<7&&V.tl.every(x=>x.length===1)?"single":"";
-const tilesHtml=(ph,wait="")=>V.use.length===V.tl.length?`<button class="btn go big" id="chk" data-a="bcheck" ${wait?"disabled":""}>${wait||"Проверить"}</button>`
+// сколько частей в ответе: среди плиток бывают лишние
+const need=()=>V.v==="run"&&V.src?V.src.length:V.tl.length;
+const tilesHtml=(ph,wait="")=>V.use.length===need()?`<button class="btn go big" id="chk" data-a="bcheck" ${wait?"disabled":""}>${wait||"Проверить"}</button>`
   :`<div class="tl ${ph?"ph":single()}" lang="de">${V.tl.map((x,i)=>`<button data-a="bput" data-i="${i}" ${V.use.includes(i)?"disabled":""}>${esc(x)}</button>`).join("")}</div>`;
 const undoBtn=()=>`<button data-a="bundo" title="Удерживай, чтобы стереть всё" ${V.use.length?"":"disabled"}>${I.undo}Стереть</button>`;
 const umlBtns=()=>`<div class="uml">${["ä","ö","ü","ß"].map(x=>`<button data-a="ruml" data-o="${x}">${x}</button>`).join("")}</div><p class="muted umlh">Можно и так: ae, oe, ue, ss</p>`;
@@ -240,7 +241,7 @@ function runView(){const s=setOf(V.id),to=V.from,title=V.kind==="mistakes"?"Мо
   if(e.t==="plural")h=big("Как будет много?",c.t,a?say:"","de",`<p class="newru muted">${ru}</p>`)+`<div class="opts">${V.opts.map((o,i)=>`<button class="opt ${a?("die "+o===pluralOf(c)?"ok":a.pick===o?"no":""):""}" data-a="rpl" data-o="${esc(o)}" ${a?"disabled":""}><kbd>${i+1}</kbd>die ${esc(o)}</button>`).join("")}</div>`;
   if(e.t==="art")h=big("Какой артикль?",bareOf(c),a?say:"","de",`<p class="newru muted">${ru}</p>`)+`<div class="arts">${["der","die","das"].map((x,i)=>`<button class="opt a-${x} ${a?(c.t.startsWith(x+" ")?"ok":a.pick===x?"no":"dim"):""}" data-a="rart" data-o="${x}" ${a?"disabled":""}><kbd class="key">${i+1}</kbd>${x}</button>`).join("")}</div>`;
   if(e.t==="build"||e.t==="phrase"){const ph=e.t==="phrase",noun=!ph&&ART.test(c.t);
-    h=big(ph?"Собери фразу по-немецки":"Собери слово по-немецки",c.d,"","ru")
+    h=big(ph?"Собери фразу по-немецки":V.tl.length>V.src.length?"Собери слово, два слога лишние":"Собери слово по-немецки",c.d,"","ru")
     +(noun?`<div class="arts sm">${["der","die","das"].map(x=>`<button class="opt a-${x} ${V.art===x?"pick":""}" aria-pressed="${V.art===x}" data-a="rpa" data-o="${x}" ${a?"disabled":""}>${x}</button>`).join("")}</div>`:"")
     +slotsHtml(ph,"Нажимай на слова по порядку",V.src,!ph)
     +(a?"":`${tilesHtml(ph,noun&&!V.art?"Выбери артикль":"")}
@@ -326,7 +327,7 @@ const RH={
  rpl:e=>{const o=e.dataset.o,ok="die "+o===pluralOf(cardBy(V.q[0].id));answerRun(ok,{pick:o,given:ok?"":"die "+o})},
  rart:e=>{const c=cardBy(V.q[0].id);answerRun(c.t.startsWith(e.dataset.o+" "),{pick:e.dataset.o})},
  rpa:e=>{V.art=e.dataset.o;render()},bput:e=>{V.use.push(+e.dataset.i);render()},bback:e=>{V.use.splice(+e.dataset.i,1);render()},bundo:()=>{V.use.pop();V.buf="";render()},
- bcheck:()=>{if(V.ans||V.use.length<V.tl.length)return;V.v==="drill"?answerDrill(V.use.map(i=>V.tl[i]).join(" ")):checkBuild()},
+ bcheck:()=>{if(V.ans||V.use.length!==need())return;V.v==="drill"?answerDrill(V.use.map(i=>V.tl[i]).join(" ")):checkBuild()},
  // подсказка: убирает неверный хвост и ставит следующую часть, за это половина очков
  rnextp:()=>{V.buf="";let n=0;while(n<V.use.length&&V.tl[V.use[n]]===V.src[n])n++;V.use.length=n;V.hint=1;if(n<V.src.length)V.use.push(V.tl.findIndex((x,i)=>x===V.src[n]&&!V.use.includes(i)));render()},
  rskip:()=>answerRun(false),rhint:()=>{const v=$("#rin")?.value;V.hint=(V.hint||0)+1;render();if(v)$("#rin").value=v},

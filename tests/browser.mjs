@@ -254,6 +254,13 @@ const T = {
     await put('hudn'); assert.ok(!await g.$('.panel')); assert.ok(await g.$('#chk:disabled')); await click(g, '[data-a=rpa][data-o=der]'); assert.ok(await g.$('#chk:not(:disabled)'))
     await g.keyboard.press('Enter'); assert.ok(await g.$('.panel.no')); assert.equal(await g.$$eval('.slots button', l => l.map(e => e.className).join()), 'ok,ok,no,no'); return g
   },
+  async 'собери слово из слогов: в слове из двух слогов есть два лишних'() {
+    const one = async (t, parts, all) => { const g = await open('play?set=my&game=build', base({}, [card('a', t, 'перевод', { lv: 2, bx: 2, due: 1 })])), tl = await g.$$eval('[data-a=bput]', l => l.map(e => e.textContent))
+      assert.equal(tl.length, all, t + ' ' + tl); assert.equal(await g.$$eval('.cell', l => l.length), parts.length)
+      for (const x of parts) await g.evaluate(x => [...document.querySelectorAll('[data-a=bput]:not(:disabled)')].find(b => b.textContent === x).click(), x)
+      await click(g, '[data-a=rpa]:nth-child(2)'); await click(g, '#chk'); assert.ok(await g.$('.panel.ok'), t); assert.deepEqual(g.errs, []) }
+    await one('die Wohnung', ['woh', 'nung'], 4); await one('die Geschwindigkeit', ['ge', 'schwin', 'dig', 'keit'], 4); await one('die Schrift', [...'schrift'], 7)
+  },
   async 'перетаскивание: в слово, внутри слова, обратно, мимо и слово на перевод'() {
     const g = await open('play?set=my&game=build', base({}, [card('a', 'der Hund', 'собака', { lv: 2, bx: 2, due: 1 })]))
     const word = () => g.$$eval('[data-a=bback]', l => l.map(e => e.textContent).join(''))
