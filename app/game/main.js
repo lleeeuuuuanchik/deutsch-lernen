@@ -385,8 +385,9 @@ const xpBar=()=>{const l=lvl(),a=NEED(l),b=NEED(l+1);return`<div class="xp"><div
 const PC=matchMedia("(min-width:1024px)");
 // открыта экранная клавиатура: места мало, картинка сжимается. На айфоне высота окна не меняется, поэтому смотрим на видимую часть
 const vv=globalThis.visualViewport;
-function kb(){const on=!!document.activeElement?.matches?.(".run .answer .inp")&&!PC.matches&&(vv?.height||innerHeight)<540;if(document.body.classList.contains("kb")!==on){document.body.classList.toggle("kb",on);fit()}}
-vv?.addEventListener("resize",kb);addEventListener("focusin",kb);addEventListener("focusout",()=>setTimeout(kb,60));
+function kb(){if(vv){const s=document.body.style;s.setProperty("--vh",vv.height+"px");s.setProperty("--vt",vv.offsetTop+"px")}
+  const on=!!document.activeElement?.matches?.(".run .answer .inp")&&!PC.matches&&(vv?.height||innerHeight)<540;if(document.body.classList.contains("kb")!==on){document.body.classList.toggle("kb",on);fit()}}
+vv?.addEventListener("resize",kb);vv?.addEventListener("scroll",kb);addEventListener("focusin",kb);addEventListener("focusout",()=>setTimeout(kb,60));
 // «Стереть» с удержанием убирает всё сразу
 let hold;addEventListener("pointerdown",ev=>{if(ev.target.closest?.("[data-a=bundo]"))hold=setTimeout(()=>{if(V.use?.length&&!V.ans){V.use=[];V.buf="";render()}},500)});
 for(const n of ["pointerup","pointercancel"])addEventListener(n,()=>clearTimeout(hold));
@@ -403,7 +404,7 @@ function dragEnd(ev){if(!drag||ev.pointerId!==drag.id)return;const d=drag,{e}=d;
   render()} // перерисовка заодно гасит нажатие, которое браузер пришлёт следом
 addEventListener("pointerdown",ev=>{const e=ev.target.closest?.("[data-a=bput],[data-a=bback],.mgrid .tile");if(!e||e.disabled||e.matches(".gone")||ev.button!==0||drag&&ev.pointerId!==drag.id)return;drag?.g?.remove();drag={e,a:e.dataset.a,id:ev.pointerId,x:ev.clientX,y:ev.clientY}});
 addEventListener("pointermove",ev=>{if(!drag||ev.pointerId!==drag.id)return;const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y;
-  if(!drag.g){if(Math.hypot(dx,dy)<8)return;const r=drag.e.getBoundingClientRect(),g=drag.g=drag.e.cloneNode(true);g.classList.add("ghost");g.removeAttribute("data-a");g.setAttribute("aria-hidden","true");Object.assign(g.style,{left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px"});
+  if(!drag.g){if(Math.hypot(dx,dy)<8)return;const r=drag.e.getBoundingClientRect(),g=drag.g=drag.e.cloneNode(true);g.classList.add("dragged");g.removeAttribute("data-a");g.setAttribute("aria-hidden","true");Object.assign(g.style,{left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px"});
     drag.e.closest(".slots,.tl,.mgrid").append(g);drag.e.classList.add("lift")}
   drag.g.style.translate=`${dx}px ${dy}px`;app.querySelectorAll(".drop,.droplast").forEach(x=>x.classList.remove("drop","droplast"));
   if(drag.a==="tile")return pairAt(ev.clientX,ev.clientY)?.classList.add("drop");
@@ -869,7 +870,7 @@ function render(){
   const v=V.v;app.classList.toggle("enter",shown!==v);syncUrl();T.view(V);document.documentElement.dataset.theme=DB.prefs.theme||"light";const tc=$("meta[name=theme-color]");if(tc)tc.content=isDark()?"#05151b":"#f3f5f7";
   app.innerHTML=V.none?noneView():isTab(v)?home():v==="set"?setPage():v==="cards"?cardsView():v==="learn"?learnView():v==="test"?testView():v==="match"?matchView():v==="write"?writeView():v==="edit"?editView():v==="import"?importView():v==="run"?runView():v==="flash"?flashView():v==="drill"?drillView():v==="start"?startView():v==="cat"?catView():v==="shared"?sharedView():v==="login"||v==="signup"?loginView():v==="me"?meView():v==="mist"?missView():v==="level"?levelView():v==="forgot"?forgotView():v==="reset"?resetView():v==="rules"?`${top(V.r?"Правила":"",V.r?"rules":"home")}</div><div class="shead cath"><h1>${metaOf(urlOf()).h1}</h1></div>${V.r?drillCard(V.r,DB.best["rule:"+V.r]):""}${about(urlOf())}${tabbar()}`:["dev","priv","sup"].includes(v)?`${top("")}</div>${about(PATHS[v])}${tabbar()}`:home();
   if(calm()||["login","signup","import","edit","forgot","reset"].includes(v))app.insertAdjacentHTML("beforeend",footer());
-  document.body.classList.toggle("play",["run","drill"].includes(v)&&!!V.q.length||v==="flash"&&!V.end||["cards","learn","write"].includes(v)||v==="match"&&!!V.tiles&&!V.end||v==="level"&&!!V.qs&&!V.end);document.body.classList.toggle("wide",v==="import");document.body.classList.toggle("hasbar",calm());if(!$("#rin,#lin"))kb();fit();pop();
+  document.body.classList.toggle("play",["run","drill"].includes(v)&&!!V.q.length||v==="flash"&&!V.end||["cards","learn","write"].includes(v)||v==="match"&&!!V.tiles&&!V.end||v==="level"&&!!V.qs&&!V.end);document.body.classList.toggle("wide",v==="import");document.body.classList.toggle("hasbar",calm());if(!$("#rin,#lin,#win"))kb();fit();pop();
   if(v==="me"&&cloud.me&&shownMe!==cloud.me.id){shownMe=cloud.me.id;acct=null;loadAcct()}else if(v!=="me")shownMe=0;
   const cs=$("#cookset");if(cs)cs.innerHTML=cook()!=="0"?`<button class="btn" data-a="cook" data-v="0">Отключить статистику</button>`:`<button class="btn co" data-a="cook" data-v="1">Включить статистику</button>`;
   if(!cook()&&!document.body.classList.contains("play")){app.insertAdjacentHTML("beforeend",cookBar());cookNew=""}

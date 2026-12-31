@@ -592,9 +592,11 @@ button.rc{border:0;font:inherit;text-align:left;justify-content:start;cursor:poi
 .cells>*{flex:0 1 auto}.cells .cell{flex:0 1 48px;min-width:32px;height:52px;border-radius:14px;background:light-dark(#02212b14,#ffffff14)}.cells .cell.now{outline:3px solid #2f6ff0;outline-offset:-3px}.cells button{min-width:min(48px,12%)}
 .slots .ok{--lip:#08503a;background:#0f7d52}.slots .no{--lip:#852035;background:#c8324f;outline:2px dashed #fff;outline-offset:-5px}.run.ans .ph.slots{min-height:0;gap:6px}.run.ans .ph.slots button{min-height:40px;min-width:0;padding:0 10px;font-size:16px}
 [data-a=bundo]{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}.umlh{text-align:center;font-size:14px}.answer~.muted{text-align:center}
-.kb .run{gap:8px!important}.kb .run .qhead{flex:0 0 auto;min-height:0;padding:8px;gap:6px}.kb .run .plate{padding:8px 16px;gap:2px;border-radius:18px;box-shadow:none}.kb .run .plate:has(>.snd){padding-right:112px}.kb .run .snd{top:4px;right:8px}.kb .run .qhead:has(.snd)>.ask{margin-bottom:0}.kb .run .newru{font-size:15px}.kb .pbar{margin-bottom:8px}.kb .umlh{display:none}
+/* экран ровно по видимой части над клавиатурой: иначе айфон прокручивает страницу в пустоту под ответом */
+body.kb.play .wrap{position:fixed;inset:var(--vt,0) 0 auto;height:var(--vh,100dvh);min-height:0;overflow-y:auto;padding-bottom:12px}
+.kb .run{gap:8px!important}.kb .run .qhead{flex:1 0 auto;min-height:0;padding:8px;gap:6px}.kb .run .plate{padding:8px 16px;gap:2px;border-radius:18px;box-shadow:none}.kb .run .plate:has(>.snd){padding-right:112px}.kb .run .snd{top:4px;right:8px}.kb .run .qhead:has(.snd)>.ask{margin-bottom:0}.kb .run .newru{font-size:15px}.kb .pbar{margin-bottom:8px}.kb .umlh{display:none}
 /* перетаскивание: призрак под пальцем, черта на месте вставки */
 .slots button,.tl button{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}.mgrid .tile{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.ghost{position:fixed!important;z-index:60;margin:0;pointer-events:none;transition:none!important;rotate:-3deg;filter:drop-shadow(0 10px 14px #02212b59)}.lift{opacity:.3!important}
+.dragged{position:fixed!important;z-index:60;margin:0;pointer-events:none;transition:none!important;rotate:-3deg;filter:drop-shadow(0 10px 14px #02212b59)}.lift{opacity:.3!important}
 .slots .drop{box-shadow:-6px 0 0 -1px #ffb51f,0 var(--h) 0 var(--lip)}.slots .droplast{box-shadow:6px 0 0 -1px #ffb51f,0 var(--h) 0 var(--lip)}.mgrid .drop{outline:4px solid #2f6ff0;outline-offset:-4px}
 .single{flex-wrap:nowrap}.single>*{min-width:0!important;flex:0 1 48px;padding:0}@media(max-width:379px){.single{gap:5px}}

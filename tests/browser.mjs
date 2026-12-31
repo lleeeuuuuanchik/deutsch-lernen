@@ -265,7 +265,7 @@ const T = {
     const g = await open('play?set=my&game=build', base({}, [card('a', 'der Hund', 'собака', { lv: 2, bx: 2, due: 1 })]))
     const word = () => g.$$eval('[data-a=bback]', l => l.map(e => e.textContent).join(''))
     const box = (sel, t) => g.evaluate((sel, t) => { const r = [...document.querySelectorAll(sel)].find(e => !e.disabled && (!t || e.textContent === t)).getBoundingClientRect(); return [r.x, r.y, r.width, r.height] }, sel, t)
-    const pull = async ([x, y, w, h], X, Y) => { await g.mouse.move(x + w / 2, y + h / 2); await g.mouse.down(); await g.mouse.move(X, Y, { steps: 6 }); await g.mouse.up(); await new Promise(r => setTimeout(r, 60)); assert.ok(!await g.$('.ghost')) }
+    const pull = async ([x, y, w, h], X, Y) => { await g.mouse.move(x + w / 2, y + h / 2); await g.mouse.down(); await g.mouse.move(X, Y, { steps: 6 }); await g.mouse.up(); await new Promise(r => setTimeout(r, 60)); assert.ok(!await g.$('.dragged')) }
     const P = '[data-a=bput]', B = '[data-a=bback]', S = await box('.slots'), end = [S[0] + S[2] - 6, S[1] + S[3] / 2]
     await pull(await box(P, 'h'), ...end); await pull(await box(P, 'n'), ...end); assert.equal(await word(), 'hn')
     let r = await box(B, 'n'); await pull(await box(P, 'u'), r[0] + 4, r[1] + 20); assert.equal(await word(), 'hun', 'вставка в середину')
@@ -285,6 +285,20 @@ const T = {
     await type(g, '#rin', 'x'); await click(g, '[data-a=rhint]'); assert.match(await text(g), /Начинается на «.»/); assert.equal(await g.$eval('#rin', e => e.value), 'x')
     await g.focus('#rin'); await g.setViewport({ width: 390, height: 400, isMobile: true, hasTouch: true }); await g.waitForSelector('body.kb')
     assert.ok(await g.evaluate(() => scrollY + document.querySelector('.uml').getBoundingClientRect().bottom <= 400), 'поле и буквы над клавиатурой'); return g
+  },
+  async 'клавиатура айфона: под ответом нет пустоты, экран идёт за видимой частью'() {
+    // настоящей клавиатуры в Chrome нет: окно остаётся высоким, меняется только подставной visualViewport
+    const g = await open('write?set=my', base(), () => { const v = Object.assign(new EventTarget(), { width: 390, height: 760, offsetTop: 0 }); Object.defineProperty(window, 'visualViewport', { value: v }) })
+    await g.setViewport({ width: 390, height: 760, isMobile: true, hasTouch: true }); await g.focus('#win')
+    await g.evaluate(() => { visualViewport.height = 440; visualViewport.offsetTop = 120; visualViewport.dispatchEvent(new Event('resize')) }); await g.waitForSelector('body.kb')
+    const m = await g.evaluate(() => ({ top: document.querySelector('.sbar').getBoundingClientRect().top, end: document.querySelector('.tools').getBoundingClientRect().bottom, doc: document.documentElement.scrollHeight }))
+    assert.ok(m.top >= 120 && m.end <= 560 && m.end > 530, JSON.stringify(m)); assert.equal(m.doc, 760)
+    await g.evaluate(() => { document.activeElement.blur(); visualViewport.height = 760; visualViewport.offsetTop = 0; visualViewport.dispatchEvent(new Event('resize')) }); await g.waitForFunction(() => !document.body.classList.contains('kb')); return g
+  },
+  async 'обычные кнопки стоят на месте, не поверх экрана'() {
+    const g = await open('profile', base()); await g.setViewport({ width: 390, height: 760, isMobile: true, hasTouch: true })
+    for (const p of ['profile', 'import', 'sets', 'games', '']) { await go(g, p); assert.deepEqual(await g.$$eval('.btn', l => l.filter(e => getComputedStyle(e).position === 'fixed').map(e => e.innerText)), [], p) }
+    return g
   },
   async 'предлог после глагола: варианты разные'() {
     const g = await open('catalog/gov-1'); await click(g, '[data-a=take]'); await go(g, 'play?set=gov-1&game=cloze')
