@@ -227,7 +227,12 @@ const T = {
   async 'копия не поместилась: прежние слова на месте и в хранилище'() {
     const g = await open('profile', base()); await type(g, '#rs', JSON.stringify({ sets: [{ id: 'z', title: 'Чужой', cards: [card('z', 'der Baum', 'дерево')] }] }))
     await g.evaluate(k => { const f = Storage.prototype.setItem; Storage.prototype.setItem = function (a, v) { if (a === k && v.includes('Baum')) throw new DOMException('x', 'QuotaExceededError'); return f.call(this, a, v) } }, KEY)
-    await click(g, '[data-a=restore]'); assert.match(await g.$eval('.toast', e => e.textContent), /Не поместилось/); assert.deepEqual((await db(g)).sets.map(s => s.id), ['my']); return g
+    // подсказка живёт 2,5 секунды: ловим её в самой странице, иначе на медленной машине она исчезнет раньше, чем тест её прочитает
+    const said = await g.evaluate(() => new Promise((ok, no) => {
+      new MutationObserver((_, o) => { const t = document.querySelector('.toast'); if (t) { o.disconnect(); ok(t.textContent) } }).observe(document.body, { childList: true })
+      setTimeout(() => no(Error('подсказка не появилась')), 10000); document.querySelector('[data-a=restore]').click()
+    }))
+    assert.match(said, /Не поместилось/); assert.deepEqual((await db(g)).sets.map(s => s.id), ['my']); return g
   },
   async 'вошёл другой человек: чужой ввод из редактора не показываем, а свой после входа гостя остаётся'() {
     const g = await open('edit?set=my', base()), title = () => g.$eval('[data-a-input=etitle]', e => e.value)
