@@ -209,6 +209,18 @@ function checkType(v,c){const g=uml(v),w=uml(c.t);if(g===w)return{ok:true};
     if(g.startsWith(m[1]+" ")&&b.length>=5&&lev(gb,b)===1&&typo())return{ok:true,msg:"Почти без ошибок, проверь одну букву."}}
   else if(w.length>=5&&lev(g,w)===1&&typo())return{ok:true,msg:"Почти без ошибок, проверь одну букву."};
   return{ok:false}}
+// ===== Сборка слова или фразы из плиток: общая для игр и упражнений =====
+// cells: пустые места по числу частей. После ответа видно, какая часть не на своём месте
+function slotsHtml(ph,empty,want,cells){const a=V.ans,out=V.use.map(i=>V.tl[i]);if(a&&!out.length)return"";
+  return`<div class="slots ${ph?"ph":""} ${cells?"cells "+single():""}" ${a?"":'aria-live="polite"'} lang="de">${out.map((x,i)=>{const ok=a?.ok||x===want[i];return`<button data-a="bback" data-i="${i}" ${a?`class="${ok?"ok":"no"}" aria-label="${esc(x)}: ${ok?"верно":"не на месте"}" disabled`:""}>${esc(x)}</button>`}).join("")}${a?"":cells?V.tl.slice(out.length).map((_,i)=>`<i class="cell ${i?"":"now"}"></i>`).join(""):""}${!a&&!out.length&&!cells?`<span class="muted" lang="ru">${empty}</span>`:""}</div>`}
+// собрано всё: вместо плиток кнопка проверки, до неё части можно снять и поставить заново
+// короткое слово из отдельных букв держим в одной строке и на узком экране
+const single=()=>V.tl.length<7&&V.tl.every(x=>x.length===1)?"single":"";
+const tilesHtml=(ph,wait="")=>V.use.length===V.tl.length?`<button class="btn go big" id="chk" data-a="bcheck" ${wait?"disabled":""}>${wait||"Проверить"}</button>`
+  :`<div class="tl ${ph?"ph":single()}" lang="de">${V.tl.map((x,i)=>`<button data-a="bput" data-i="${i}" ${V.use.includes(i)?"disabled":""}>${esc(x)}</button>`).join("")}</div>`;
+const undoBtn=()=>`<button data-a="bundo" title="Удерживай, чтобы стереть всё" ${V.use.length?"":"disabled"}>${I.undo}Стереть</button>`;
+const umlBtns=()=>`<div class="uml">${["ä","ö","ü","ß"].map(x=>`<button data-a="ruml" data-o="${x}">${x}</button>`).join("")}</div><p class="muted umlh">Можно и так: ae, oe, ue, ss</p>`;
+const startsWith=(b,n=V.hint)=>n?`<p class="muted">Начинается на «${esc(b.slice(0,n))}», букв: ${b.replace(/ /g,"").length}</p>`:"";
 function runView(){const s=setOf(V.id),to=V.from,title=V.kind==="mistakes"?"Мои ошибки":V.kind==="train"?"Тренировка":GAMES[V.kind].n;
   if(!V.q.length){const bad=Object.keys(V.bad).map(cardBy).filter(Boolean),n=V.total,g=n-bad.length,p=n?Math.round(g/n*100):0;
     const nx=!noRep(V.kind)?V.fin.map(cardBy).filter(Boolean).reduce((a,c)=>{const k=inDays((c.due??day())-day());a[k]=(a[k]||0)+1;return a},{}):{};
@@ -227,24 +239,24 @@ function runView(){const s=setOf(V.id),to=V.from,title=V.kind==="mistakes"?"Мо
   if(e.t==="cloze"){const w=gapOf(c);h=big("Вставь слово","",a?say:"","de",`<div class="gt long" lang="de">${esc(V.sent[0])}<span class="gap">${a?esc(w):"&nbsp;"}</span>${esc(V.sent[1])}</div><p class="newru muted">${ru}</p>`)+opts(x=>esc(gapOf(x)))}
   if(e.t==="plural")h=big("Как будет много?",c.t,a?say:"","de",`<p class="newru muted">${ru}</p>`)+`<div class="opts">${V.opts.map((o,i)=>`<button class="opt ${a?("die "+o===pluralOf(c)?"ok":a.pick===o?"no":""):""}" data-a="rpl" data-o="${esc(o)}" ${a?"disabled":""}><kbd>${i+1}</kbd>die ${esc(o)}</button>`).join("")}</div>`;
   if(e.t==="art")h=big("Какой артикль?",bareOf(c),a?say:"","de",`<p class="newru muted">${ru}</p>`)+`<div class="arts">${["der","die","das"].map((x,i)=>`<button class="opt a-${x} ${a?(c.t.startsWith(x+" ")?"ok":a.pick===x?"no":"dim"):""}" data-a="rart" data-o="${x}" ${a?"disabled":""}><kbd class="key">${i+1}</kbd>${x}</button>`).join("")}</div>`;
-  if(e.t==="build"||e.t==="phrase"){const ph=e.t==="phrase",noun=!ph&&ART.test(c.t),out=V.use.map(i=>V.tl[i]);
+  if(e.t==="build"||e.t==="phrase"){const ph=e.t==="phrase",noun=!ph&&ART.test(c.t);
     h=big(ph?"Собери фразу по-немецки":"Собери слово по-немецки",c.d,"","ru")
     +(noun?`<div class="arts sm">${["der","die","das"].map(x=>`<button class="opt a-${x} ${V.art===x?"pick":""}" aria-pressed="${V.art===x}" data-a="rpa" data-o="${x}" ${a?"disabled":""}>${x}</button>`).join("")}</div>`:"")
-    +`<div class="slots ${ph?"ph":""}" aria-live="polite">${out.map((x,i)=>`<button data-a="rback" data-i="${i}" ${a?"disabled":""}>${esc(x)}</button>`).join("")||`<span class="muted">${ph?"Нажимай на слова по порядку":V.src?.some(x=>x[1])?"Нажимай на части слова по порядку":"Нажимай на буквы по порядку"}</span>`}</div>`
-    +(a?"":`<div class="tl ${ph?"ph":""}">${V.tl.map((x,i)=>`<button data-a="rput" data-i="${i}" ${V.use.includes(i)?"disabled":""}>${esc(x)}</button>`).join("")}</div>
-     <div class="tools"><button data-a="rclear" ${V.use.length?"":"disabled"}>${I.undo}Сбросить</button><button data-a="rnextp">Подсказка</button><button data-a="rskip">Не помню</button></div>`)}
+    +slotsHtml(ph,"Нажимай на слова по порядку",V.src,!ph)
+    +(a?"":`${tilesHtml(ph,noun&&!V.art?"Выбери артикль":"")}
+     <div class="tools">${undoBtn()}<button data-a="rnextp">Подсказка</button><button data-a="rskip">Не помню</button></div>`)}
   if(e.t==="type"){const b=bareOf(c);h=big("Напиши по-немецки",c.d,"","ru")+(a?"":`<form class="answer" data-a-submit="rtype"><input class="inp" id="rin" lang="de" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${ART.test(c.t)?"С артиклем":"Ответ"}" aria-label="Ответ по-немецки"><button class="btn co">Ответить</button></form>
-    <div class="uml">${["ä","ö","ü","ß"].map(x=>`<button data-a="ruml" data-o="${x}">${x}</button>`).join("")}</div>${V.hint?`<p class="muted">Начинается на «${esc(b.slice(0,V.hint))}», букв: ${b.length}</p>`:""}
+    ${umlBtns()}${startsWith(b)}
     <div class="tools"><button data-a="rhint">Подсказка</button><button data-a="rskip">Не помню</button></div>`)}
   const CH=["Верно","Супер","Точно","Красавчик","Есть"];
   const more=a?note(c)+(e.t==="art"&&ruleOf(c)?`<p class="rule">${ruleOf(c)}</p>`:""):"";
-  const fb=a?`<div class="panel ${a.ok?"ok":"no"}" role="status"><div class="in"><h3><span class="pi">${a.ok?I.ok:I.x}</span>${a.ok?CH[(V.fin.length+V.row)%CH.length]:"Мимо"}${a.pts?`<span class="pts">+${a.pts}</span>`:""}</h3><p class="pw" lang="de">${dw(c.t)}</p><p>${ru}</p>${!a.ok&&a.given?`<p class="giv ${["mc","hear","cloze","plural"].includes(e.t)?"dup":""}">Твой ответ: «${esc(a.given)}»</p>`:""}${a.msg?`<p>${a.msg}</p>`:""}</div>${more?`<div class="nx">${more}</div>`:""}<button class="btn big" data-a="rnext" id="rnext">Дальше</button></div>`:"";
+  const fb=a?`<div class="panel ${a.ok?"ok":"no"}" role="status"><div class="in"><h3><span class="pi">${a.ok?I.ok:I.x}</span>${a.ok?CH[(V.fin.length+V.row)%CH.length]:"Мимо"}${a.pts?`<span class="pts">+${a.pts}</span>`:""}</h3><p class="pw" lang="de">${dw(c.t)}</p><p>${ru}</p>${!a.ok&&a.given&&!(e.t==="phrase"||e.t==="build"&&(!ART.test(c.t)||c.t.startsWith(V.art+" ")))?`<p class="giv ${["mc","hear","cloze","plural"].includes(e.t)?"dup":""}">Твой ответ: «${esc(a.given)}»</p>`:""}${a.msg?`<p>${a.msg}</p>`:""}</div>${more?`<div class="nx">${more}</div>`:""}<button class="btn big" data-a="rnext" id="rnext">Дальше</button></div>`:"";
   const m=mult(V.row);
   return`${top(title,to)}${m>1?`<span class="chip combo">×${String(m).replace(".",",")}</span>`:""}${got(V.got)}</div><div class="pbar" role="progressbar" aria-label="Готово ${done} из ${V.total}" aria-valuenow="${done}" aria-valuemax="${V.total}"><i style="width:${Math.max(4,done/V.total*100)}%"></i></div><div class="qbox run ${a?"ans a-"+e.t:""} ${e.t==="type"&&!a?"top0":""}">${h}</div>${fb}`}
-function tryBuild(){const e=V.q[0],c=cardBy(e.id);if(V.use.length<V.tl.length)return render();
+function checkBuild(){const e=V.q[0],c=cardBy(e.id);
   const got=V.use.map(i=>V.tl[i]);
   if(e.t==="phrase"){const g=got.join(" "),w=c.t.trim().replace(/[.?!]$/,"").replace(/\s+/g," ");return answerRun(g===w,{given:g})}
-  const m=c.t.match(ART);if(m&&!V.art){render();return toast("Теперь выбери артикль")}
+  const m=c.t.match(ART);if(m&&!V.art)return;
   const b=got.join(""),wOk=b===bareOf(c).toLowerCase(),aOk=!m||V.art===m[1];
   answerRun(wOk&&aOk,{given:(m?V.art+" ":"")+b,msg:wOk&&!aOk?"Слово верное, а артикль другой.":""})}
 
@@ -264,10 +276,10 @@ function flashView(){const k="flash:"+V.id;
 // r==="mistakes": задания из списка ошибок, по разным правилам сразу
 function startDrill(r,from="rule"){const mis=r==="mistakes",q=mis?shuffle(missTasks().slice(0,SIZE)).map(({key,q})=>({...q,i:key,key})):makeDrill(r,new Set(allCards().map(c=>c.t))).map(q=>({...q,key:keyOf(r,q)}));if(!q.length)return go("mist");
   V={v:"drill",r,from:mis?"mist":from,q,bad:[],ans:null,row:0,got:0};V.total=V.q.length;NEWS=[];prepDrill();T.begin(V,mis?"mistakes":"rule",mis?"mistakes":"rule-"+r,V.from,V.total);render();window.scrollTo(0,0)}
-function prepDrill(){V.ans=null;V.use=[];const q=V.q[0];if(q?.k==="order"){const w=tiles(q);let t=shuffle(w);if(t.join()===w.join())t=t.reverse();V.tl=t}}
+function prepDrill(){V.ans=null;V.use=[];V.hint=0;const q=V.q[0];if(q?.k==="order"){const w=tiles(q);let t=shuffle(w);if(t.join()===w.join())t=t.reverse();V.tl=t}}
 function answerDrill(v){const q=V.q[0],x=check(q,v||""),again=V.bad.some(b=>b.i===q.i);if(V.ans)return;if(x.again)return toast(x.again);
   V.ans={ok:x.ok,given:x.ok?"":v,msg:x.msg};T.answer(V,x.ok);V.row=x.ok?V.row+1:0;DB.st.combo=Math.max(DB.st.combo,V.row);const t=day();DB.log[t]=(DB.log[t]||0)+1;
-  if(x.ok){V.ans.pts=gain(again?2:{pick:8,order:12,type:15}[q.k]*mult(V.row));V.got+=V.ans.pts}else if(!again)V.bad.push(q);
+  if(x.ok){V.ans.pts=gain(again?2:{pick:8,order:12,type:15}[q.k]*mult(V.row)/(V.hint?2:1));V.got+=V.ans.pts}else if(!again)V.bad.push(q);
   if(q.key)noteMiss("rule:"+q.key,x.ok);
   sfx(x.ok?"ok":"no");save();auto(q.say);render();setTimeout(()=>$("#rnext")?.focus({preventScroll:true}),30)}
 function nextDrill(){if(!V.ans)return;const q=V.q.shift();if(!V.ans.ok)V.q.splice(Math.min(3,V.q.length),0,q);
@@ -279,20 +291,19 @@ function drillView(){const mis=V.r==="mistakes",name=mis?"Мои ошибки":R
     <p>С первого раза ${g} из ${n}${V.bonus?`, бонус +${V.bonus}`:""}</p></div>${newsHtml()}<div class="card">${xpBar()}</div></div>
     ${V.bad.length?`<div class="sec"><h2>Где ошибся</h2></div><div class="terms">${V.bad.map(taskRow).join("")}</div>`:""}
     <div class="btns dock">${mis?missNext():`<button class="btn go big" data-a="drill" data-r="${V.r}" data-from="${V.from}">Ещё 10 заданий</button>`}<button class="btn lst big" data-a="nav" data-to="${back}">${back==="rule"?"К правилу":"Закончить"}</button></div>`}
-  const q=V.q[0],a=V.ans,done=V.total-new Set(V.q.map(x=>x.i)).size,art=q.o?.[0]==="der"&&q.keep,out=V.use.map(i=>V.tl[i]);
+  const q=V.q[0],a=V.ans,done=V.total-new Set(V.q.map(x=>x.i)).size,art=q.o?.[0]==="der"&&q.keep;
   const gap=q.s&&`<div class="gt long" lang="de">${esc(q.s[0])}<span class="gap">${a?esc(q.gap||q.a):"&nbsp;"}</span>${esc(q.s[1])}</div>`;
   const plate=(a&&q.k!=="type"&&canSay(q.say)?snd(q.say):"")+(q.k==="order"?giant(q.ru,88,"ru"):(q.w&&!gap?giant(q.w):"")+(gap||"")+`<p class="newru muted">${q.w&&gap?`<b lang="de">${esc(q.w)}</b> `:""}${esc(q.ru)}</p>`);
   let h=scene({order:"phrase",type:"type"}[q.k]||(art?"art":"cloze"),a?a.ok?"ok":"no":"",q.k==="order"?"Собери по-немецки. Первое слово с большой буквы":q.lab||"Что подходит?",plate);
   if(q.k==="pick")h+=art?`<div class="arts">${q.o.map((x,i)=>`<button class="opt a-${x} ${a?x===q.a?"ok":a.given===x?"no":"dim":""}" data-a="dopt" data-o="${x}" ${a?"disabled":""}><kbd class="key">${i+1}</kbd>${x}</button>`).join("")}</div>`
     :`<div class="opts" lang="de">${q.o.map((x,i)=>`<button class="opt ${a?x===q.a?"ok":a.given===x?"no":"":""}" data-a="dopt" data-o="${esc(x)}" ${a?"disabled":""}><kbd>${i+1}</kbd>${esc(x)}</button>`).join("")}</div>`;
-  if(q.k==="order")h+=`<div class="slots ph" aria-live="polite" lang="de">${out.map((x,i)=>`<button data-a="dback" data-i="${i}" ${a?"disabled":""}>${esc(x)}</button>`).join("")||`<span class="muted" lang="ru">Нажимай на слова по порядку</span>`}</div>`
-    +(a?"":`<div class="tl ph" lang="de">${V.tl.map((x,i)=>`<button data-a="dput" data-i="${i}" ${V.use.includes(i)?"disabled":""}>${esc(x)}</button>`).join("")}</div>`);
-  if(q.k==="type"&&!a)h+=`<form class="answer" data-a-submit="dtype"><input class="inp" id="rin" lang="de" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Напиши форму" aria-label="Ответ по-немецки"><button class="btn co">Ответить</button></form><div class="uml">${["ä","ö","ü","ß"].map(x=>`<button data-a="ruml" data-o="${x}">${x}</button>`).join("")}</div>`;
-  if(!a&&q.k!=="pick")h+=`<div class="tools one"><button data-a="dskip">Не помню</button></div>`;
-  const fb=a?`<div class="panel ${a.ok?"ok":"no"}" role="status"><div class="in"><h3><span class="pi">${a.ok?I.ok:I.x}</span>${a.ok?"Верно":"Мимо"}${a.pts?`<span class="pts">+${a.pts}</span>`:""}</h3><p class="pw" lang="de">${dw(q.full||q.say)}</p>${!a.ok&&a.given?`<p class="giv ${q.k==="pick"?"dup":""}">Твой ответ: «${esc(a.given)}»</p>`:""}${a.msg?`<p>${a.msg}</p>`:""}</div><div class="nx"><p class="rule">${esc(q.why)}</p></div><button class="btn big" data-a="dnext" id="rnext">Дальше</button></div>`:"";
+  if(q.k==="order"){const same=w=>w.filter((x,i)=>x===V.tl[V.use[i]]).length,want=[q.a,...q.alt||[]].map(a=>tiles({a})).reduce((x,y)=>same(y)>same(x)?y:x); // верных порядков бывает два: сравниваем с ближайшим
+    h+=slotsHtml(true,"Нажимай на слова по порядку",want)+(a?"":tilesHtml(true))}
+  if(q.k==="type"&&!a)h+=`<form class="answer" data-a-submit="dtype"><input class="inp" id="rin" lang="de" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Напиши форму" aria-label="Ответ по-немецки"><button class="btn co">Ответить</button></form>${umlBtns()}${startsWith(q.a.replace(/^(hat|ist) /,""))}`;
+  if(!a&&q.k!=="pick")h+=`<div class="tools">${q.k==="order"?undoBtn():`<button data-a="rhint">Подсказка</button>`}<button data-a="dskip">Не помню</button></div>`;
+  const fb=a?`<div class="panel ${a.ok?"ok":"no"}" role="status"><div class="in"><h3><span class="pi">${a.ok?I.ok:I.x}</span>${a.ok?"Верно":"Мимо"}${a.pts?`<span class="pts">+${a.pts}</span>`:""}</h3><p class="pw" lang="de">${dw(q.full||q.say)}</p>${!a.ok&&a.given&&q.k!=="order"?`<p class="giv ${q.k==="pick"?"dup":""}">Твой ответ: «${esc(a.given)}»</p>`:""}${a.msg?`<p>${a.msg}</p>`:""}</div><div class="nx"><p class="rule">${esc(q.why)}</p></div><button class="btn big" data-a="dnext" id="rnext">Дальше</button></div>`:"";
   return`${top(name,back)}${got(V.got)}</div><div class="pbar" role="progressbar" aria-label="Готово ${done} из ${V.total}" aria-valuenow="${done}" aria-valuemax="${V.total}"><i style="width:${Math.max(4,done/V.total*100)}%"></i></div><div class="qbox run ${a?"ans a-"+(art?"art":q.k==="order"?"phrase":"cloze"):""} ${q.k==="type"&&!a?"top0":""}">${h}</div>${fb}`}
-const DH={drill:e=>startDrill(e.dataset.r,e.dataset.from),dopt:e=>answerDrill(e.dataset.o),dnext:()=>nextDrill(),dskip:()=>answerDrill(""),dback:e=>{V.use.splice(+e.dataset.i,1);render()},
- dput:e=>{V.use.push(+e.dataset.i);V.use.length<V.tl.length?render():answerDrill(V.use.map(i=>V.tl[i]).join(" "))}};
+const DH={drill:e=>startDrill(e.dataset.r,e.dataset.from),dopt:e=>answerDrill(e.dataset.o),dnext:()=>nextDrill(),dskip:()=>answerDrill("")};
 
 // ===== Первый запуск: уровень, темы, цель и сразу занятие =====
 const stepTile=(x,sub,act)=>{const [i,g]={A1:["food","plural"],A2:["plane","match"],B1:["vote","build"]}[x];return`<button class="game step g-${g}" data-a="${act}" data-v="${x}"><img src="/img/sets/${i}.webp" alt="" width="480" height="360"><span class="gl"><b>${x}</b><small>${sub}</small></span></button>`};
@@ -314,10 +325,11 @@ const RH={
  rnext:()=>nextRun(),rmc:e=>{const c=cardBy(V.q[0].id);answerRun(e.dataset.o===c.id,{pick:e.dataset.o,given:e.dataset.o===c.id?"":V.q[0].t==="cloze"?gapOf(cardBy(e.dataset.o)):cardBy(e.dataset.o).d})},
  rpl:e=>{const o=e.dataset.o,ok="die "+o===pluralOf(cardBy(V.q[0].id));answerRun(ok,{pick:o,given:ok?"":"die "+o})},
  rart:e=>{const c=cardBy(V.q[0].id);answerRun(c.t.startsWith(e.dataset.o+" "),{pick:e.dataset.o})},
- rpa:e=>{V.art=e.dataset.o;tryBuild()},rput:e=>{V.use.push(+e.dataset.i);tryBuild()},rback:e=>{V.use.splice(+e.dataset.i,1);render()},rclear:()=>{V.use=[];V.buf="";render()},
+ rpa:e=>{V.art=e.dataset.o;render()},bput:e=>{V.use.push(+e.dataset.i);render()},bback:e=>{V.use.splice(+e.dataset.i,1);render()},bundo:()=>{V.use.pop();V.buf="";render()},
+ bcheck:()=>{if(V.ans||V.use.length<V.tl.length)return;V.v==="drill"?answerDrill(V.use.map(i=>V.tl[i]).join(" ")):checkBuild()},
  // подсказка: убирает неверный хвост и ставит следующую часть, за это половина очков
- rnextp:()=>{V.buf="";let n=0;while(n<V.use.length&&V.tl[V.use[n]]===V.src[n])n++;V.use.length=n;V.hint=1;if(n<V.src.length)V.use.push(V.tl.findIndex((x,i)=>x===V.src[n]&&!V.use.includes(i)));tryBuild()},
- rskip:()=>answerRun(false),rhint:()=>{const v=$("#rin")?.value;V.hint++;render();if(v)$("#rin").value=v},
+ rnextp:()=>{V.buf="";let n=0;while(n<V.use.length&&V.tl[V.use[n]]===V.src[n])n++;V.use.length=n;V.hint=1;if(n<V.src.length)V.use.push(V.tl.findIndex((x,i)=>x===V.src[n]&&!V.use.includes(i)));render()},
+ rskip:()=>answerRun(false),rhint:()=>{const v=$("#rin")?.value;V.hint=(V.hint||0)+1;render();if(v)$("#rin").value=v},
  ruml:e=>{const i=$("#rin");if(!i)return;const p=i.selectionStart??i.value.length;i.value=i.value.slice(0,p)+e.dataset.o+i.value.slice(i.selectionEnd??p);i.focus();i.setSelectionRange(p+1,p+1)},
  ffl:e=>{if(V.end)return;const good=(V.show===V.cur)===(e.dataset.o==="1");V.last=good;T.answer(V,good);sfx(good?"ok":"no");if(good)V.ok++;else{V.no++;V.bad.push(V.cur);noteWord(cardBy(V.cur),false)}V.i++;dealFlash();render()}};
 
@@ -370,7 +382,33 @@ const stepName=k=>k==="train"?"Тренировка":GAMES[k].n;
 const xpBar=()=>{const l=lvl(),a=NEED(l),b=NEED(l+1);return`<div class="xp"><div class="xpt"><b>Уровень ${l}</b><span>${DB.xp} ${plural(DB.xp,"очко","очка","очков").replace(/^\d+ /,"")}</span></div><div class="xpb"><i style="width:${Math.max(4,(DB.xp-a)/(b-a)*100)}%"></i></div><small>До уровня ${l+1} осталось ${b-DB.xp}</small></div>`};
 // крупное слово подгоняется под ширину карточки
 const PC=matchMedia("(min-width:1024px)");
-function fit(){document.querySelectorAll(".fit").forEach(e=>{const s=e.firstElementChild,W=e.clientWidth;if(!s||!W)return;s.style.fontSize="100px";const w=s.getBoundingClientRect().width;if((W-2)/w<.18){s.style.fontSize="";e.classList.replace("fit","long");return}s.style.fontSize=Math.max(18,Math.min(PC.matches?+e.dataset.max:64,innerHeight*.13,(W-2)/w*100))+"px"})}
+// открыта экранная клавиатура: места мало, картинка сжимается. На айфоне высота окна не меняется, поэтому смотрим на видимую часть
+const vv=globalThis.visualViewport;
+function kb(){const on=!!document.activeElement?.matches?.(".run .answer .inp")&&!PC.matches&&(vv?.height||innerHeight)<540;if(document.body.classList.contains("kb")!==on){document.body.classList.toggle("kb",on);fit()}}
+vv?.addEventListener("resize",kb);addEventListener("focusin",kb);addEventListener("focusout",()=>setTimeout(kb,60));
+// «Стереть» с удержанием убирает всё сразу
+let hold;addEventListener("pointerdown",ev=>{if(ev.target.closest?.("[data-a=bundo]"))hold=setTimeout(()=>{if(V.use?.length&&!V.ans){V.use=[];V.buf="";render()}},500)});
+for(const n of ["pointerup","pointercancel"])addEventListener(n,()=>clearTimeout(hold));
+// ===== Перетаскивание плиток: в слово, внутри слова, из слова обратно; в «Подборе» слово на перевод. Нажатия работают как раньше =====
+let drag;
+const dropAt=(x,y)=>{const box=app.querySelector(".slots")?.getBoundingClientRect();if(!box||x<box.left-16||x>box.right+16||y<box.top-16||y>box.bottom+16)return-1;
+  const l=[...app.querySelectorAll("[data-a=bback]")].filter(b=>b!==drag.e),i=l.findIndex(b=>{const r=b.getBoundingClientRect();return y<r.top||y<=r.bottom&&x<r.left+r.width/2});return i<0?l.length:i};
+const pairAt=(x,y)=>{const t=document.elementFromPoint(x,y)?.closest(".mgrid .tile:not(.gone)");return t&&t!==drag.e&&t.lang!==drag.e.lang?t:null};
+function dragEnd(ev){if(!drag||ev.pointerId!==drag.id)return;const d=drag,{e}=d;if(!d.g){drag=null;return}
+  const drop=ev.type==="pointerup",at=drop&&d.a!=="tile"?dropAt(ev.clientX,ev.clientY):-1,to=drop&&d.a==="tile"&&pairAt(ev.clientX,ev.clientY);
+  drag=null;d.g.remove();if(!app.contains(e))return;
+  if(to){V.sel=null;tile(e.dataset.k);return tile(to.dataset.k)}
+  if(drop&&d.a!=="tile"&&!V.ans){const i=+e.dataset.i;V.buf="";if(d.a==="bback"){const [x]=V.use.splice(i,1);if(at>=0)V.use.splice(at,0,x)}else if(at>=0)V.use.splice(at,0,i)}
+  render()} // перерисовка заодно гасит нажатие, которое браузер пришлёт следом
+addEventListener("pointerdown",ev=>{const e=ev.target.closest?.("[data-a=bput],[data-a=bback],.mgrid .tile");if(!e||e.disabled||e.matches(".gone")||ev.button!==0||drag&&ev.pointerId!==drag.id)return;drag?.g?.remove();drag={e,a:e.dataset.a,id:ev.pointerId,x:ev.clientX,y:ev.clientY}});
+addEventListener("pointermove",ev=>{if(!drag||ev.pointerId!==drag.id)return;const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y;
+  if(!drag.g){if(Math.hypot(dx,dy)<8)return;const r=drag.e.getBoundingClientRect(),g=drag.g=drag.e.cloneNode(true);g.classList.add("ghost");g.removeAttribute("data-a");g.setAttribute("aria-hidden","true");Object.assign(g.style,{left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px"});
+    drag.e.closest(".slots,.tl,.mgrid").append(g);drag.e.classList.add("lift")}
+  drag.g.style.translate=`${dx}px ${dy}px`;app.querySelectorAll(".drop,.droplast").forEach(x=>x.classList.remove("drop","droplast"));
+  if(drag.a==="tile")return pairAt(ev.clientX,ev.clientY)?.classList.add("drop");
+  const l=[...app.querySelectorAll("[data-a=bback]")].filter(b=>b!==drag.e),i=dropAt(ev.clientX,ev.clientY);if(i>=0)l[i]?l[i].classList.add("drop"):l.at(-1)?.classList.add("droplast")});
+addEventListener("pointerup",dragEnd);addEventListener("pointercancel",dragEnd);addEventListener("dragstart",ev=>{if(drag)ev.preventDefault()});
+function fit(){document.querySelectorAll(".fit").forEach(e=>{const s=e.firstElementChild,W=e.clientWidth;if(!s||!W)return;s.style.fontSize="100px";const w=s.getBoundingClientRect().width;if((W-2)/w<.18){s.style.fontSize="";e.classList.replace("fit","long");return}s.style.fontSize=Math.max(18,Math.min(PC.matches?+e.dataset.max:document.body.classList.contains("kb")?30:64,innerHeight*.13,(W-2)/w*100))+"px"})}
 // вопрос карточки в выбранном направлении, длинное слово ужимается по ширине
 const ask1=c=>giant(Q(c),56,DB.prefs.dir==="td"?"de":"ru");
 // звук и рядом черепаха: то же слово медленно
@@ -830,7 +868,7 @@ function render(){
   const v=V.v;app.classList.toggle("enter",shown!==v);syncUrl();T.view(V);document.documentElement.dataset.theme=DB.prefs.theme||"light";const tc=$("meta[name=theme-color]");if(tc)tc.content=isDark()?"#05151b":"#f3f5f7";
   app.innerHTML=V.none?noneView():isTab(v)?home():v==="set"?setPage():v==="cards"?cardsView():v==="learn"?learnView():v==="test"?testView():v==="match"?matchView():v==="write"?writeView():v==="edit"?editView():v==="import"?importView():v==="run"?runView():v==="flash"?flashView():v==="drill"?drillView():v==="start"?startView():v==="cat"?catView():v==="shared"?sharedView():v==="login"||v==="signup"?loginView():v==="me"?meView():v==="mist"?missView():v==="level"?levelView():v==="forgot"?forgotView():v==="reset"?resetView():v==="rules"?`${top(V.r?"Правила":"",V.r?"rules":"home")}</div><div class="shead cath"><h1>${metaOf(urlOf()).h1}</h1></div>${V.r?drillCard(V.r,DB.best["rule:"+V.r]):""}${about(urlOf())}${tabbar()}`:["dev","priv","sup"].includes(v)?`${top("")}</div>${about(PATHS[v])}${tabbar()}`:home();
   if(calm()||["login","signup","import","edit","forgot","reset"].includes(v))app.insertAdjacentHTML("beforeend",footer());
-  document.body.classList.toggle("play",["run","drill"].includes(v)&&!!V.q.length||v==="flash"&&!V.end||["cards","learn","write"].includes(v)||v==="match"&&!!V.tiles&&!V.end||v==="level"&&!!V.qs&&!V.end);document.body.classList.toggle("wide",v==="import");document.body.classList.toggle("hasbar",calm());fit();pop();
+  document.body.classList.toggle("play",["run","drill"].includes(v)&&!!V.q.length||v==="flash"&&!V.end||["cards","learn","write"].includes(v)||v==="match"&&!!V.tiles&&!V.end||v==="level"&&!!V.qs&&!V.end);document.body.classList.toggle("wide",v==="import");document.body.classList.toggle("hasbar",calm());if(!$("#rin,#lin"))kb();fit();pop();
   if(v==="me"&&cloud.me&&shownMe!==cloud.me.id){shownMe=cloud.me.id;acct=null;loadAcct()}else if(v!=="me")shownMe=0;
   const cs=$("#cookset");if(cs)cs.innerHTML=cook()!=="0"?`<button class="btn" data-a="cook" data-v="0">Отключить статистику</button>`:`<button class="btn co" data-a="cook" data-v="1">Включить статистику</button>`;
   if(!cook()&&!document.body.classList.contains("play")){app.insertAdjacentHTML("beforeend",cookBar());cookNew=""}
@@ -936,6 +974,10 @@ document.addEventListener("keydown",ev=>{
   if(ev.key==="Escape"&&V.modal){V.modal=0;return render()}
   if(V.modal||ev.ctrlKey||ev.metaKey||ev.altKey||ev.target.matches("input,textarea,select"))return;
   if(V.v==="flash"&&!V.end&&!ev.repeat&&/^Arrow(Left|Right)$/.test(ev.key))app.querySelector(`[data-a=ffl][data-o="${ev.key==="ArrowRight"?1:0}"]`)?.click();
+  if(!V.ans&&V.q?.[0]&&V.tl&&(V.v==="run"||V.v==="drill")){
+    if(ev.key==="Backspace")ev.preventDefault(); // иначе Safari заодно уходит на прошлую страницу
+    if(ev.key==="Enter"&&!ev.repeat&&!ev.target.closest("button")&&$("#chk")){ev.preventDefault();return $("#chk").click()}
+    if(ev.key==="Backspace"&&(V.q[0].t==="phrase"||V.q[0].k==="order")){V.use.pop();return render()}}
   if(V.v==="run"&&V.q[0]&&!V.ans){
     if(V.q[0].t==="art"&&/^[1-3]$/.test(ev.key))app.querySelectorAll(".arts .opt")[ev.key-1]?.click();
     // «Собери слово»: буквы с клавиатуры, a/o/u/s подходят и для ä/ö/ü/ß

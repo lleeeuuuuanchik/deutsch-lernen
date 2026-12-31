@@ -40,6 +40,7 @@ const answerRight = g => g.evaluate(k => {
   if ($('.arts')) $(`.arts .a-${c.t.slice(0, 3)}`).click()
   if ($('#rin')) { $('#rin').value = c.t; return $('.answer .btn').click() }
   for (const l of c.t.split(' ')[1].toLowerCase()) [...document.querySelectorAll('.tl button:not(:disabled)')].find(x => x.textContent === l).click()
+  $('#chk')?.click()
 }, KEY)
 const click = (g, s) => g.evaluate(s => { const e = document.querySelector(s); if (!e) throw Error('нет ' + s); e.click() }, s)
 const text = g => g.evaluate(() => document.querySelector('#app').innerText)
@@ -135,7 +136,7 @@ const T = {
     while (!(await g.$('.fin'))) {
       assert.ok(n++ < 14, 'занятие не кончается')
       if (n === 1) { const o = await g.$('[data-a=dskip]'); if (o) await click(g, '[data-a=dskip]'); else { const ok = await right(g); await g.evaluate(ok => [...document.querySelectorAll('[data-a=dopt]')].find(x => x.dataset.o !== ok).click(), ok) } assert.ok(await g.$('.panel.no')); wrong++ }
-      else { const ok = await right(g); if (await g.$('[data-a=dopt]')) await g.evaluate(ok => [...document.querySelectorAll('[data-a=dopt]')].find(x => x.dataset.o === ok).click(), ok); else for (const w of ok.replace(/[.?!]$/, '').split(' ')) await g.evaluate(w => [...document.querySelectorAll('[data-a=dput]:not(:disabled)')].find(x => x.textContent === w).click(), w); assert.ok(await g.$('.panel.ok')) }
+      else { const ok = await right(g); if (await g.$('[data-a=dopt]')) await g.evaluate(ok => [...document.querySelectorAll('[data-a=dopt]')].find(x => x.dataset.o === ok).click(), ok); else for (const w of ok.replace(/[.?!]$/, '').split(' ')) await g.evaluate(w => [...document.querySelectorAll('[data-a=bput]:not(:disabled)')].find(x => x.textContent === w).click(), w); if (await g.$('#chk')) await click(g, '#chk'); assert.ok(await g.$('.panel.ok')) }
       await click(g, '[data-a=dnext]')
     }
     const d = await db(g); assert.equal(n, 11); assert.equal(d.best['rule:satz'], 9); assert.equal(d.sets.length, 0); assert.equal(log(d), 11)
@@ -166,7 +167,8 @@ const T = {
     await click(g, '[data-a=tab][data-to=mist]'); assert.match(await text(g), /Артикли[^]*Правила/); assert.equal(await g.evaluate(() => location.pathname), '/mistakes'); await g.reload(); await ready(g)
     await click(g, '[data-a=game][data-g=mistakes]'); assert.equal(await art(), a0); await g.reload(); await ready(g); await click(g, '.arts .a-' + a0); assert.equal(Object.keys((await db(g)).miss).length, 1)
     await click(g, '#rnext'); assert.match(await text(g), /Дальше: правила/); await click(g, '.dock [data-a=drill]')
-    const v = await right(g); if (await g.$('[data-a=dopt]')) await g.evaluate(v => [...document.querySelectorAll('[data-a=dopt]')].find(x => x.dataset.o === v).click(), v); else for (const w of v.replace(/[.?!]$/, '').split(' ')) await g.evaluate(w => [...document.querySelectorAll('[data-a=dput]:not(:disabled)')].find(x => x.textContent === w).click(), w)
+    const v = await right(g); if (await g.$('[data-a=dopt]')) await g.evaluate(v => [...document.querySelectorAll('[data-a=dopt]')].find(x => x.dataset.o === v).click(), v); else for (const w of v.replace(/[.?!]$/, '').split(' ')) await g.evaluate(w => [...document.querySelectorAll('[data-a=bput]:not(:disabled)')].find(x => x.textContent === w).click(), w)
+    if (await g.$('#chk')) await click(g, '#chk')
     await click(g, '[data-a=dnext]'); assert.deepEqual((await db(g)).miss, {}); assert.equal((await db(g)).best['rule:mistakes'], undefined); await click(g, '.dock [data-a=nav]'); assert.match(await text(g), /Ошибок нет/)
     await go(g, 'play?set=mistakes&game=mistakes&from=mist'); assert.match(await text(g), /Ошибок нет/); await go(g, 'practice?rule=mistakes'); assert.match(await text(g), /Ошибок нет/); assert.deepEqual(g.errs, []); return g
   },
@@ -243,6 +245,39 @@ const T = {
     const ask = async w => { const g = await open('play?set=my&game=train', base({}, [card('a', 'leben', 'жить', { lv: 2, bx: 3, due: 1 }), card('b', 'lieben', 'любить', { lv: 2, bx: 3, due: 99999 })]))
       await type(g, '#rin', w); await g.$eval('#rin', e => e.form.requestSubmit()); await g.waitForSelector('#rnext'); const c = (await db(g)).sets[0].cards[0]; assert.deepEqual(g.errs, []); return c.er ? 'no' : 'ok' }
     assert.equal(await ask('lieben'), 'no'); assert.equal(await ask('lebem'), 'ok'); assert.equal(await ask('leben'), 'ok')
+  },
+  async 'собери слово: проверка по кнопке, стереть одну часть и всё, видно место ошибки'() {
+    const g = await open('play?set=my&game=build', base({}, [card('a', 'der Hund', 'собака', { lv: 2, bx: 2, due: 1 })])), put = w => g.evaluate(w => { for (const x of w) [...document.querySelectorAll('[data-a=bput]:not(:disabled)')].find(b => b.textContent === x).click() }, w)
+    const n = () => g.$$eval('[data-a=bback]', l => l.map(e => e.textContent).join(''))
+    assert.equal(await g.$$eval('.cell', l => l.length), 4); await put('hu'); await click(g, '[data-a=bundo]'); assert.equal(await n(), 'h'); assert.equal(await g.$$eval('.cell', l => l.length), 3)
+    const r = await (await g.$('[data-a=bundo]')).boundingBox(); await put('u'); await g.mouse.move(r.x + 20, r.y + 20); await g.mouse.down(); await new Promise(r => setTimeout(r, 700)); await g.mouse.up(); assert.equal(await n(), '')
+    await put('hudn'); assert.ok(!await g.$('.panel')); assert.ok(await g.$('#chk:disabled')); await click(g, '[data-a=rpa][data-o=der]'); assert.ok(await g.$('#chk:not(:disabled)'))
+    await g.keyboard.press('Enter'); assert.ok(await g.$('.panel.no')); assert.equal(await g.$$eval('.slots button', l => l.map(e => e.className).join()), 'ok,ok,no,no'); return g
+  },
+  async 'перетаскивание: в слово, внутри слова, обратно, мимо и слово на перевод'() {
+    const g = await open('play?set=my&game=build', base({}, [card('a', 'der Hund', 'собака', { lv: 2, bx: 2, due: 1 })]))
+    const word = () => g.$$eval('[data-a=bback]', l => l.map(e => e.textContent).join(''))
+    const box = (sel, t) => g.evaluate((sel, t) => { const r = [...document.querySelectorAll(sel)].find(e => !e.disabled && (!t || e.textContent === t)).getBoundingClientRect(); return [r.x, r.y, r.width, r.height] }, sel, t)
+    const pull = async ([x, y, w, h], X, Y) => { await g.mouse.move(x + w / 2, y + h / 2); await g.mouse.down(); await g.mouse.move(X, Y, { steps: 6 }); await g.mouse.up(); await new Promise(r => setTimeout(r, 60)); assert.ok(!await g.$('.ghost')) }
+    const P = '[data-a=bput]', B = '[data-a=bback]', S = await box('.slots'), end = [S[0] + S[2] - 6, S[1] + S[3] / 2]
+    await pull(await box(P, 'h'), ...end); await pull(await box(P, 'n'), ...end); assert.equal(await word(), 'hn')
+    let r = await box(B, 'n'); await pull(await box(P, 'u'), r[0] + 4, r[1] + 20); assert.equal(await word(), 'hun', 'вставка в середину')
+    await pull(await box(P, 'd'), 5, 5); assert.equal(await word(), 'hun', 'мимо: ничего не меняется')
+    r = await box(B, 'h'); await pull(await box(B, 'n'), r[0] + 4, r[1] + 20); assert.equal(await word(), 'nhu', 'перестановка')
+    await pull(await box(B, 'n'), 5, 5); assert.equal(await word(), 'hu', 'вытащил обратно')
+    r = await box(P, 'n'); await g.mouse.click(r[0] + 10, r[1] + 10); assert.equal(await word(), 'hun', 'нажатие работает')
+    const m = await open('match?set=my', base()); await click(m, '[data-a=mstart]')
+    const at = t => m.evaluate(t => { const r = [...document.querySelectorAll('.mgrid .tile')].find(e => e.textContent === t).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }, t)
+    const [a, b] = [await at('der Hund'), await at('собака')]; await m.mouse.move(...a); await m.mouse.down(); await m.mouse.move(...b, { steps: 6 }); await m.mouse.up()
+    assert.equal(await m.$$eval('.tile.gone', l => l.length), 2); assert.deepEqual(m.errs, [])
+    return g
+  },
+  async 'упражнение с вводом: подсказка сохраняет написанное, клавиатура сжимает картинку'() {
+    const g = await open('practice?rule=verben'); await g.setViewport({ width: 390, height: 760, isMobile: true, hasTouch: true })
+    for (let i = 0; i < 60 && !await g.$('#rin'); i++) { if (await g.$('.fin')) await click(g, '.dock [data-a=drill]'); else { const v = await right(g); await g.evaluate(v => [...document.querySelectorAll('[data-a=dopt]')].find(x => x.dataset.o === v).click(), v); await click(g, '[data-a=dnext]') } }
+    await type(g, '#rin', 'x'); await click(g, '[data-a=rhint]'); assert.match(await text(g), /Начинается на «.»/); assert.equal(await g.$eval('#rin', e => e.value), 'x')
+    await g.focus('#rin'); await g.setViewport({ width: 390, height: 400, isMobile: true, hasTouch: true }); await g.waitForSelector('body.kb')
+    assert.ok(await g.evaluate(() => scrollY + document.querySelector('.uml').getBoundingClientRect().bottom <= 400), 'поле и буквы над клавиатурой'); return g
   },
   async 'предлог после глагола: варианты разные'() {
     const g = await open('catalog/gov-1'); await click(g, '[data-a=take]'); await go(g, 'play?set=gov-1&game=cloze')
